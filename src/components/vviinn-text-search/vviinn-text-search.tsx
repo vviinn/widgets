@@ -53,6 +53,7 @@ import {
   buildTextSearchRedirectUrl,
   parseResultsPageParamNames,
 } from "../../helpers/url/resultsPageUrl";
+import { navigateTo } from "../../helpers/navigation/navigateTo";
 
 /**
  * @part text-search-container - Container for the text search block.
@@ -376,12 +377,9 @@ export class VviinnTextSearch {
 
     if (this.showInWidget && this.showOnFirstScreen) {
       pipe(
-        await makeTextSearchRequest(
-          this.storeName,
-          queryToUse,
-          this.token,
-          this.apiPath,
-        ),
+        await makeTextSearchRequest(this.storeName, queryToUse, this.token, {
+          apiPath: this.apiPath,
+        }),
         E.fold(
           () => {
             this.vviinnNoResult.emit(this.getBasicEventData());
@@ -462,7 +460,7 @@ export class VviinnTextSearch {
       this.state.redirect = null;
       return;
     } else {
-      window.location.href = url;
+      navigateTo(url);
     }
   }
 
