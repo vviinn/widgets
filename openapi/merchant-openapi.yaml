@@ -1,7 +1,7 @@
 openapi: 3.0.2
 info:
   title: API Reference
-  version: "1.32.0"
+  version: "1.33.0"
   x-logo:
     url: https://docs-api-production-fdiv762nra-ew.a.run.app/logo.png
     altText: vviinn
@@ -662,6 +662,15 @@ components:
     request-id:
       type: string
       example: "6edf9d4d-60e8-49f3-b120-e89d728b8a89"
+    usage-id:
+      type: string
+      nullable: true
+      description: |
+        Identifies this call in vviinn's usage records. Send it along with the tracking events that
+        follow from this response, so they can be traced back to the call.
+
+        Unlike `requestId`, it is not passed on to the next request: every call gets its own.
+      example: "0b7d2c4e-5f1a-4c3e-9a8d-2e6f1b7c9d40"
     product-id:
       type: string
       example: 120857
@@ -1663,6 +1672,8 @@ components:
       properties:
         requestId:
           $ref: "#/components/schemas/request-id"
+        usageId:
+          $ref: "#/components/schemas/usage-id"
         data:
           type: object
           required:
@@ -1701,6 +1712,8 @@ components:
       properties:
         requestId:
           $ref: "#/components/schemas/request-id"
+        usageId:
+          $ref: "#/components/schemas/usage-id"
         data:
           type: object
           required:
@@ -1815,6 +1828,8 @@ components:
       properties:
         requestId:
           $ref: "#/components/schemas/request-id"
+        usageId:
+          $ref: "#/components/schemas/usage-id"
         data:
           type: object
           properties:
@@ -1874,6 +1889,8 @@ components:
       properties:
         requestId:
           $ref: "#/components/schemas/request-id"
+        usageId:
+          $ref: "#/components/schemas/usage-id"
         data:
           type: object
           properties:
@@ -1890,6 +1907,8 @@ components:
       properties:
         requestId:
           $ref: "#/components/schemas/request-id"
+        usageId:
+          $ref: "#/components/schemas/usage-id"
         data:
           type: object
           properties:
