@@ -17,7 +17,11 @@ import * as E from "fp-ts/Either";
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnResults } from "./vviinn-results";
 import { trackEvent } from "../../store/store";
-import { resetStore, useSearchStore } from "../../store/search.store";
+import {
+  resetResultEvents,
+  resetStore,
+  useSearchStore,
+} from "../../store/search.store";
 import { productListingPageSessionClient } from "../../searchSession/searchSession";
 import type { Recommendation } from "../../interfaces";
 
@@ -40,6 +44,11 @@ const trackedEvents = () =>
 
 const productLoad = (productId: string) =>
   new CustomEvent("vviinnProductLoad", {
+    detail: { productId, productRank: 0, campaignTypeId: "TPS" },
+  });
+
+const productView = (productId: string) =>
+  new CustomEvent("vviinnProductView", {
     detail: { productId, productRank: 0, campaignTypeId: "TPS" },
   });
 
@@ -103,6 +112,63 @@ describe("usage ID", () => {
       usageId: "u1",
     });
     expect(filterEvent).toMatchObject({ typ: "filter_event", usageId: "u1" });
+  });
+
+  it("sends the result load of a new search once its response is on screen", async () => {
+    const page = await render();
+    Object.assign(state, {
+      searchType: "text",
+      searchStatus: "success",
+      results: products("a"),
+      usageId: "u1",
+    });
+    await page.waitForChanges();
+
+    resetResultEvents("components");
+    state.searchStatus = "loading";
+    await page.waitForChanges();
+    Object.assign(state, {
+      searchStatus: "success",
+      results: products("b"),
+      usageId: "u2",
+    });
+    await page.waitForChanges();
+
+    const resultLoads = trackedEvents().filter(
+      ({ typ }) => typ === "result_load_event",
+    );
+    expect(resultLoads).toEqual([
+      expect.objectContaining({ usageId: "u1" }),
+      expect.objectContaining({ usageId: "u2" }),
+    ]);
+  });
+
+  it("sends the result view of a new search for its own cards, not the ones it replaces", async () => {
+    const page = await render();
+    Object.assign(state, {
+      searchType: "text",
+      searchStatus: "success",
+      results: products("a"),
+      usageId: "u1",
+    });
+    await page.waitForChanges();
+
+    resetResultEvents("components");
+    state.searchStatus = "loading";
+    await page.waitForChanges();
+    page.root.dispatchEvent(productView("a"));
+    Object.assign(state, {
+      searchStatus: "success",
+      results: products("b"),
+      usageId: "u2",
+    });
+    await page.waitForChanges();
+    page.root.dispatchEvent(productView("b"));
+
+    const resultViews = trackedEvents().filter(
+      ({ typ }) => typ === "result_view_event",
+    );
+    expect(resultViews).toEqual([expect.objectContaining({ usageId: "u2" })]);
   });
 
   it("sends the events of an inner-state listing with its own response's usage ID", async () => {
