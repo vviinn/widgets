@@ -372,6 +372,14 @@ export class VviinnResults {
     return (this.useInnerState ? this.innerResults : this.state.results) ?? [];
   }
 
+  /** The usage ID of the response that brought the product; without a product, of the results on screen. */
+  private getUsageId(productId?: Recommendation["productId"]) {
+    if (this.useInnerState) return this.innerUsageId;
+    return productId
+      ? this.state.productUsageIds[productId]
+      : this.state.usageId;
+  }
+
   private replaceSlotsContent() {
     this.globalSlotsChanged.emit({
       slots: this.slots,
@@ -425,6 +433,9 @@ export class VviinnResults {
   /** Counts inner-state listing loads, so a late answer leaves newer filters' results alone. */
   private innerListingLoad = 0;
 
+  /** The usage ID of the inner-state listing's response, which comes as a single page. */
+  private innerUsageId: string | null = null;
+
   private getCampaignType = () =>
     this.state.searchType === "text" ? "TPS" : "VPS";
 
@@ -442,6 +453,7 @@ export class VviinnResults {
       session_id: this.uiSessionId,
       rank: productRank,
       product: productId,
+      ...addIfNotEmpty("usageId", this.getUsageId(productId)),
       ...rest,
     };
   }
@@ -555,8 +567,10 @@ export class VviinnResults {
       E.fold(
         () => this.emitNoResult("TPS", offset),
         (response: TextSearchResponse) => {
-          if (this.useInnerState && load === this.innerListingLoad)
+          if (this.useInnerState && load === this.innerListingLoad) {
+            this.innerUsageId = response.usageId ?? null;
             this.innerResults = response.data.products;
+          }
         },
       ),
     );
@@ -738,6 +752,7 @@ export class VviinnResults {
 
     const eventBody = {
       session_id: this.uiSessionId,
+      ...addIfNotEmpty("usageId", this.getUsageId()),
       typ: "filter_event",
       action,
       kind,
@@ -969,6 +984,7 @@ export class VviinnResults {
         campaignTypeId as Widget,
       )({
         session_id: this.uiSessionId,
+        ...addIfNotEmpty("usageId", this.getUsageId()),
         ...rest,
       });
 

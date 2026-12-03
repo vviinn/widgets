@@ -305,6 +305,8 @@ export class VviinnVprWidget implements ComponentInterface {
   private productImageLoadedSubscription?: Subscription;
   private id?: string;
   private resultViewed: boolean = false;
+  /** The usage ID of the response on screen: its cards and result events carry it. */
+  private usageId: string | null = null;
   private isSetMode: boolean;
   private isGridMode: boolean;
   private requestDynamicFilters: RequestDynamicFilterItem[] = [];
@@ -369,6 +371,7 @@ export class VviinnVprWidget implements ComponentInterface {
       session_id: this.uiSessionId,
       rank: productRank,
       product: productId,
+      ...addIfNotEmpty("usageId", this.usageId),
       ...rest,
     };
   };
@@ -521,6 +524,7 @@ export class VviinnVprWidget implements ComponentInterface {
 
     const eventBody = {
       session_id: this.uiSessionId,
+      ...addIfNotEmpty("usageId", this.usageId),
       ...rest,
     };
 
@@ -605,7 +609,9 @@ export class VviinnVprWidget implements ComponentInterface {
   private handleRecommendationsSuccess({
     data,
     interactions,
+    usageId,
   }: SimilarProductsResponse | CrossSellingResponse) {
+    this.usageId = usageId ?? null;
     this.vviinnResultLoad.emit(this.getBasicEventData());
     this.trackResultEvent("load");
     this.resultViewed = false;

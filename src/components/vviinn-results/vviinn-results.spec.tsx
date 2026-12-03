@@ -1,0 +1,133 @@
+// Swiper ships ESM only, which Jest 27 can't parse; Stencil's transformer doesn't hoist
+// jest.mock, so the mocks have to precede the component import.
+jest.mock("swiper/modules", () => ({ Pagination: {} }));
+jest.mock("swiper/element", () => ({ register: jest.fn() }));
+jest.mock("../../store/store", () => ({
+  ...jest.requireActual("../../store/store"),
+  trackEvent: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("../../searchSession/searchSession", () => ({
+  autoSuggestClient: jest.fn(),
+  productListingPageSessionClient: jest.fn(),
+  textSearchSessionClient: jest.fn(),
+  visualSearchSessionClient: jest.fn(),
+}));
+
+import * as E from "fp-ts/Either";
+import { newSpecPage } from "@stencil/core/testing";
+import { VviinnResults } from "./vviinn-results";
+import { trackEvent } from "../../store/store";
+import { resetStore, useSearchStore } from "../../store/search.store";
+import { productListingPageSessionClient } from "../../searchSession/searchSession";
+import type { Recommendation } from "../../interfaces";
+
+class NoopObserver {
+  observe() {}
+  disconnect() {}
+}
+Object.assign(globalThis, {
+  ResizeObserver: NoopObserver,
+  MutationObserver: NoopObserver,
+});
+
+const products = (...ids: string[]) =>
+  ids.map(
+    (productId) => ({ productId, price: { actual: 100 } }) as Recommendation,
+  );
+
+const trackedEvents = () =>
+  (trackEvent as jest.Mock).mock.calls.map(([event]) => event);
+
+const productLoad = (productId: string) =>
+  new CustomEvent("vviinnProductLoad", {
+    detail: { productId, productRank: 0, campaignTypeId: "TPS" },
+  });
+
+const state = useSearchStore(false).state;
+
+const render = (attributes = "") =>
+  newSpecPage({
+    components: [VviinnResults],
+    html: `<vviinn-results token="t" ${attributes}></vviinn-results>`,
+  });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetStore("components");
+});
+
+describe("usage ID", () => {
+  it("sends a product event with the usage ID of the response that brought the card", async () => {
+    const page = await render();
+    Object.assign(state, {
+      searchType: "text",
+      results: products("a", "c"),
+      usageId: "u1",
+      productUsageIds: { a: "u1", c: "u2" },
+    });
+
+    page.root.dispatchEvent(productLoad("c"));
+    page.root.dispatchEvent(productLoad("a"));
+
+    const productEvents = trackedEvents().filter(({ product }) => product);
+    expect(productEvents).toEqual([
+      expect.objectContaining({ product: "c", usageId: "u2" }),
+      expect.objectContaining({ product: "a", usageId: "u1" }),
+    ]);
+  });
+
+  it("sends the result load and filter events with the usage ID of the results", async () => {
+    const page = await render();
+    Object.assign(state, {
+      searchType: "text",
+      searchStatus: "success",
+      results: products("a"),
+      usageId: "u1",
+      productUsageIds: { a: "u1" },
+    });
+    await page.waitForChanges();
+
+    document.dispatchEvent(
+      new CustomEvent("vviinnFilterTriggered", {
+        detail: {
+          action: "select",
+          kind: "color",
+          isTriggeredByVpsWidget: false,
+        },
+      }),
+    );
+
+    const [resultLoad, filterEvent] = trackedEvents();
+    expect(resultLoad).toMatchObject({
+      typ: "result_load_event",
+      usageId: "u1",
+    });
+    expect(filterEvent).toMatchObject({ typ: "filter_event", usageId: "u1" });
+  });
+
+  it("sends the events of an inner-state listing with its own response's usage ID", async () => {
+    (productListingPageSessionClient as jest.Mock).mockReturnValue(() =>
+      Promise.resolve(
+        E.right({
+          requestId: "r1",
+          usageId: "l1",
+          data: { products: products("a") },
+          interactions: { dynamicFilters: [] },
+        }),
+      ),
+    );
+    const page = await render(
+      `use-inner-state filter-column="brand" filter-value="drop"`,
+    );
+    await page.waitForChanges();
+
+    page.root.dispatchEvent(productLoad("a"));
+
+    expect(trackedEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ typ: "result_load_event", usageId: "l1" }),
+        expect.objectContaining({ product: "a", usageId: "l1" }),
+      ]),
+    );
+  });
+});

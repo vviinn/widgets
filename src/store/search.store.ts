@@ -97,6 +97,10 @@ type ReceivedDataDefaults = {
   loadingMoreResults: boolean;
   /** Set from an upload until its hi-res search answers: a next page asked for earlier would make that answer stale. */
   hiResPending: boolean;
+  /** The usage ID of the first page's response, for the events about the results as a whole. */
+  usageId: string | null;
+  /** The usage ID of the response that brought each product shown, by product ID. */
+  productUsageIds: Record<string, string>;
 };
 
 export type SearchStore = AppStateGlobalDefaults &
@@ -140,6 +144,8 @@ const receivedDataDefaults: ReceivedDataDefaults = {
   hasMoreResults: false,
   loadingMoreResults: false,
   hiResPending: false,
+  usageId: null,
+  productUsageIds: {},
 };
 
 const storeDefaults: SearchStore = {
@@ -275,7 +281,7 @@ const updateVisualSearchState =
       return;
     }
 
-    applyResultsPage(state, response.data.products, offset);
+    applyResultsPage(state, response.data.products, offset, response.usageId);
     if (offset > 0) return;
 
     const detectedObjects = response.interactions.suggestedSearchAreas.map(
@@ -658,7 +664,12 @@ export const makeTextSearchRequest = async (
     TE.map((sessionResponse) => {
       if (isStale()) return sessionResponse;
 
-      applyResultsPage(state, sessionResponse?.data?.products ?? [], offset);
+      applyResultsPage(
+        state,
+        sessionResponse?.data?.products ?? [],
+        offset,
+        sessionResponse?.usageId,
+      );
       if (offset > 0) return sessionResponse;
 
       state.textSearchId = sessionResponse.requestId;
@@ -738,7 +749,12 @@ export const makeProductListingPageRequest = async (
     TE.map((sessionResponse) => {
       if (isStale()) return sessionResponse;
 
-      applyResultsPage(state, sessionResponse?.data?.products ?? [], offset);
+      applyResultsPage(
+        state,
+        sessionResponse?.data?.products ?? [],
+        offset,
+        sessionResponse?.usageId,
+      );
       if (offset > 0) return sessionResponse;
 
       state.productListingPageId = sessionResponse?.requestId ?? null;
