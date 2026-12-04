@@ -281,6 +281,8 @@ const updateVisualSearchState =
       return;
     }
 
+    // A hi-res update refines the same search: it sends no new result load, and the events
+    // after the replacement carry its usage ID
     applyResultsPage(state, response.data.products, offset, response.usageId);
     if (offset > 0) return;
 
