@@ -7,6 +7,10 @@ export type ResultsPageState = {
   resultsOffset: number;
   hasMoreResults: boolean;
   loadingMoreResults: boolean;
+  /** The usage ID of the first page's response, for the events about the results as a whole. */
+  usageId: string | null;
+  /** The usage ID of the response that brought each product shown, by product ID. */
+  productUsageIds: Record<string, string>;
 };
 
 /**
@@ -14,22 +18,36 @@ export type ResultsPageState = {
  * size, so the largest page seen is taken as one: a shorter, empty or all-duplicate page ends the
  * list (an API without paging repeats the first page), and a short first page shows Show more once.
  * `resultsOffset` counts what the server sent, duplicates included: the next page starts there.
+ * A product keeps the usage ID of the response that first brought it.
  */
 export const applyResultsPage = (
   state: ResultsPageState,
   products: Recommendation[],
   offset: number,
+  usageId?: string | null,
 ) => {
   let newProducts = products;
+  let knownUsageIds = state.productUsageIds;
 
   if (offset === 0) {
     state.results = products;
     state.pageSize = Math.max(state.pageSize, products.length);
+    state.usageId = usageId ?? null;
+    knownUsageIds = {};
   } else {
     const shownIds = new Set(state.results.map(({ productId }) => productId));
     newProducts = products.filter(({ productId }) => !shownIds.has(productId));
     state.results = [...state.results, ...newProducts];
   }
+
+  state.productUsageIds = usageId
+    ? {
+        ...knownUsageIds,
+        ...Object.fromEntries(
+          newProducts.map(({ productId }) => [productId, usageId]),
+        ),
+      }
+    : knownUsageIds;
 
   state.resultsOffset = offset + products.length;
   state.hasMoreResults =
