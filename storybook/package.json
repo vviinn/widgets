@@ -26,6 +26,6 @@
     "vite": "^6.3.5"
   },
   "dependencies": {
-    "vviinn-widgets": "^2.227.2"
+    "vviinn-widgets": "^2.230.0"
   }
 }
