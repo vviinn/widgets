@@ -282,8 +282,11 @@ const updateVisualSearchState =
     }
 
     // A hi-res update refines the same search: it sends no new result load, and the events
-    // after the replacement carry its usage ID
-    applyResultsPage(state, response.data.products, offset, response.usageId);
+    // after the replacement carry its usage ID, or the upload's when it has none
+    const usageId = isHiResUpdate
+      ? (response.usageId ?? state.usageId)
+      : response.usageId;
+    applyResultsPage(state, response.data.products, offset, usageId);
     if (offset > 0) return;
 
     const detectedObjects = response.interactions.suggestedSearchAreas.map(

@@ -69,7 +69,7 @@ const page = (requestId: string, ...ids: string[]) =>
   });
 
 /** A response told apart by its usage ID; the request ID is what a next page continues. */
-const usagePage = (usageId: string, ...ids: string[]) =>
+const usagePage = (usageId: string | null, ...ids: string[]) =>
   E.map((response: object) => ({ ...response, usageId }))(page("r1", ...ids));
 
 const failure = E.left({ kind: "network error" });
@@ -365,5 +365,20 @@ describe("usage IDs", () => {
 
     expect(state.usageId).toBe("hi");
     expect(state.productUsageIds).toEqual({ a: "hi", c: "hi" });
+  });
+
+  it("keeps the upload's usage ID when the hi-res search answers without one", async () => {
+    (shouldResize as jest.Mock).mockReturnValue(true);
+    const { respond } = mockClient(visualSearchSessionClient);
+
+    const uploading = makeUploadFileRequest("components", "token")({} as File);
+    await respond(0, usagePage("lo", "a", "b"));
+    await uploading;
+
+    await respond(1, usagePage(null, "a", "c"));
+    await flush();
+
+    expect(state.usageId).toBe("lo");
+    expect(state.productUsageIds).toEqual({ a: "lo", c: "lo" });
   });
 });
