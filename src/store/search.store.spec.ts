@@ -68,6 +68,10 @@ const page = (requestId: string, ...ids: string[]) =>
     interactions: { dynamicFilters: [], suggestedSearchAreas: [] },
   });
 
+/** A response told apart by its usage ID; the request ID is what a next page continues. */
+const usagePage = (usageId: string | null, ...ids: string[]) =>
+  E.map((response: object) => ({ ...response, usageId }))(page("r1", ...ids));
+
 const failure = E.left({ kind: "network error" });
 
 const state = useSearchStore(false).state;
@@ -275,5 +279,106 @@ describe("hiResPending", () => {
     await flush();
 
     expect(state.hiResPending).toBe(false);
+  });
+});
+
+describe("usage IDs", () => {
+  const search = (query = "sofa") =>
+    makeTextSearchRequest("components", query, "token");
+  const nextPage = () =>
+    makeTextSearchRequest("components", "sofa", "token", {
+      requestId: "r1",
+      offset: 2,
+    });
+
+  it("gives each product the usage ID of the response that brought it", async () => {
+    const { respond } = mockClient(textSearchSessionClient);
+
+    const first = search();
+    await respond(0, usagePage("u1", "a", "b"));
+    await first;
+    const second = nextPage();
+    await respond(1, usagePage("u2", "c", "d"));
+    await second;
+
+    expect(state.usageId).toBe("u1");
+    expect(state.productUsageIds).toEqual({
+      a: "u1",
+      b: "u1",
+      c: "u2",
+      d: "u2",
+    });
+  });
+
+  it("drops the usage ID of a search a newer one overtook", async () => {
+    const { respond } = mockClient(textSearchSessionClient);
+
+    const older = search();
+    const newer = search("lamp");
+    await respond(1, usagePage("u2", "x"));
+    await newer;
+    await respond(0, usagePage("u1", "a"));
+    await older;
+
+    expect(state.usageId).toBe("u2");
+    expect(state.productUsageIds).toEqual({ x: "u2" });
+  });
+
+  it("drops the usage ID of a next page that answers after a new search", async () => {
+    const { respond } = mockClient(textSearchSessionClient);
+    const first = search();
+    await respond(0, usagePage("u1", "a", "b"));
+    await first;
+
+    const loadingPage = nextPage();
+    const newSearch = search("lamp");
+    await respond(2, usagePage("u3", "x"));
+    await newSearch;
+    await respond(1, usagePage("u2", "c", "d"));
+    await loadingPage;
+
+    expect(state.productUsageIds).toEqual({ x: "u3" });
+  });
+
+  it("takes the listing's usage ID", async () => {
+    const { respond } = mockClient(productListingPageSessionClient);
+
+    const request = makeProductListingPageRequest("brand", "drop", "token");
+    await respond(0, usagePage("l1", "a"));
+    await request;
+
+    expect(state.usageId).toBe("l1");
+    expect(state.productUsageIds).toEqual({ a: "l1" });
+  });
+
+  it("moves to the hi-res search's usage ID once it replaces the upload's results", async () => {
+    (shouldResize as jest.Mock).mockReturnValue(true);
+    const { respond } = mockClient(visualSearchSessionClient);
+
+    const uploading = makeUploadFileRequest("components", "token")({} as File);
+    await respond(0, usagePage("lo", "a", "b"));
+    await uploading;
+    expect(state.usageId).toBe("lo");
+
+    await respond(1, usagePage("hi", "a", "c"));
+    await flush();
+
+    expect(state.usageId).toBe("hi");
+    expect(state.productUsageIds).toEqual({ a: "hi", c: "hi" });
+  });
+
+  it("keeps the upload's usage ID when the hi-res search answers without one", async () => {
+    (shouldResize as jest.Mock).mockReturnValue(true);
+    const { respond } = mockClient(visualSearchSessionClient);
+
+    const uploading = makeUploadFileRequest("components", "token")({} as File);
+    await respond(0, usagePage("lo", "a", "b"));
+    await uploading;
+
+    await respond(1, usagePage(null, "a", "c"));
+    await flush();
+
+    expect(state.usageId).toBe("lo");
+    expect(state.productUsageIds).toEqual({ a: "lo", c: "lo" });
   });
 });

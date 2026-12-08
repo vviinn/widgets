@@ -13,6 +13,8 @@ const emptyState = (): ResultsPageState => ({
   resultsOffset: 0,
   hasMoreResults: false,
   loadingMoreResults: false,
+  usageId: null,
+  productUsageIds: {},
 });
 
 describe("applyResultsPage", () => {
@@ -93,5 +95,34 @@ describe("applyResultsPage", () => {
     applyResultsPage(state, products("a"), 0);
 
     expect(state.loadingMoreResults).toBe(false);
+  });
+
+  it("takes the usage ID of the first page for the results and each product", () => {
+    const state = { ...emptyState(), productUsageIds: { old: "u0" } };
+
+    applyResultsPage(state, products("a", "b"), 0, "u1");
+
+    expect(state.usageId).toBe("u1");
+    expect(state.productUsageIds).toEqual({ a: "u1", b: "u1" });
+  });
+
+  it("gives the products of a later page its usage ID and keeps the results' one", () => {
+    const state = emptyState();
+    applyResultsPage(state, products("a", "b"), 0, "u1");
+
+    applyResultsPage(state, products("b", "c"), 2, "u2");
+
+    expect(state.usageId).toBe("u1");
+    expect(state.productUsageIds).toEqual({ a: "u1", b: "u1", c: "u2" });
+  });
+
+  it("leaves out the usage ID of a response that carries none", () => {
+    const state = emptyState();
+    applyResultsPage(state, products("a"), 0, "u1");
+
+    applyResultsPage(state, products("b"), 0, null);
+
+    expect(state.usageId).toBeNull();
+    expect(state.productUsageIds).toEqual({});
   });
 });
