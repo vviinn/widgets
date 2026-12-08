@@ -904,7 +904,8 @@ export class VviinnResults {
   trackProductView({ detail }: ProductCardEvent) {
     if (!this.isOwnCard(detail)) return;
 
-    // A card of the results a loading search replaces doesn't count as a view of the new results
+    // A card of the results a loading search replaces doesn't count as a view of the new results.
+    // A card kept from the previous results sends no view of the new ones: #40703
     if (!this.state.resultViewed && this.state.resultLoaded) {
       this.vviinnResultView.emit(this.getBasicEventData());
       this.trackResultEvent("view");
@@ -1040,7 +1041,8 @@ export class VviinnResults {
   private renderResults() {
     const widgetData = this.getBasicEventData();
 
-    // The previous results stay on screen while a new search loads; its load is counted on arrival
+    // The previous results stay on screen while a new search loads; its load is counted on arrival.
+    // The inner-state listing backs demos only, so its load isn't held for the new listing
     const isAwaitingNewResults =
       !this.useInnerState && this.state.searchStatus === "loading";
     if (!this.state.resultLoaded && !isAwaitingNewResults) {

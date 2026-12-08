@@ -561,7 +561,7 @@ export class VviinnVprWidget implements ComponentInterface {
   }
 
   // Responses apply in arrival order: requests overlap only when the merchant changes the
-  // product or campaigns faster than the API answers, so a stale-response guard isn't kept here
+  // product or campaigns faster than the API answers
   private async getRecommendations() {
     if (this.productId === undefined || this.token === undefined) return;
     this.setLoading(true);
