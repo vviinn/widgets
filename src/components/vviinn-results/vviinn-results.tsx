@@ -51,6 +51,7 @@ import { TextSearchResponse } from "../../interfaces";
 import {
   ChangedFiltersEvent,
   DynamicFilterInternalData,
+  FavoriteEvent,
   ProductCardEvent,
   ProductCardEventData,
   ProductEvent,
@@ -966,8 +967,8 @@ export class VviinnResults {
   }
 
   @Listen("vviinnAddToFavorite")
-  trackAddToFavorite({ detail }: ProductCardEvent) {
-    if (!this.isOwnCard(detail)) return;
+  trackAddToFavorite({ detail }: FavoriteEvent) {
+    if (!this.isOwnCard(detail) || detail.action === "remove") return;
 
     const eventBody = this.createTrackingEventBody(detail);
     const addToWishlistEvent: ProductEvent = createAddToWishlistEvent(

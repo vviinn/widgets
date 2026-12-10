@@ -38,6 +38,7 @@ import {
   AddToWishlistEvent,
 } from "vviinn-tracking-client-ts";
 import {
+  FavoriteEvent,
   ProductCardEvent,
   BasicEventData,
   ProductCardEventData,
@@ -488,7 +489,8 @@ export class VviinnVprWidget implements ComponentInterface {
   }
 
   @Listen("vviinnAddToFavorite")
-  async trackAddToWishlist({ detail }: ProductCardEvent) {
+  async trackAddToWishlist({ detail }: FavoriteEvent) {
+    if (detail.action === "remove") return;
     this.trackProductEvent(detail, "wishlist");
   }
 

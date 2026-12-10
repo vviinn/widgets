@@ -180,3 +180,22 @@ it("tracks a click on the title of a product swapped into a set", async () => {
 
   expect(clicks).toEqual(["b"]);
 });
+
+it("tells adding a favourite from removing it", async () => {
+  const page = await renderCard(
+    `<vviinn-product-card favorite-show product-id="a"></vviinn-product-card>`,
+  );
+  const actions: string[] = [];
+  page.root.addEventListener("vviinnAddToFavorite", (e: CustomEvent) =>
+    actions.push(e.detail.action),
+  );
+  const button = page.root.shadowRoot.querySelector<HTMLElement>(
+    "[part='favorite-button']",
+  );
+
+  button.click();
+  await page.waitForChanges();
+  button.click();
+
+  expect(actions).toEqual(["add", "remove"]);
+});
