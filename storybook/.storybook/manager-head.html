@@ -2,6 +2,18 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <style>
+  /* Places the wordmark where the vviinn Panel has it: 27px from the left, 18px from the top. */
+  .sidebar-header > div:has(img) {
+    align-self: flex-start;
+  }
+  /* Drops Storybook's negative margins; the link's 1px focus border counts towards the offset. */
+  .sidebar-header a:has(img) {
+    margin: 0;
+    padding: 1px 0 0 6px;
+  }
+  .sidebar-header img {
+    height: 28px;
+  }
   .sidebar-subheading-action {
     display: none !important;
   }
