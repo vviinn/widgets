@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.231.0](https://github.com/vviinn/widgets/compare/v2.230.0...v2.231.0) (2026-12-11)
+
+
+### Features
+
+* Send the API's usage ID with tracking events ([d3fa238](https://github.com/vviinn/widgets/commit/d3fa238e76f1dbea61e69d45cdd4098a383d536f))
+
+
+### Bug Fixes
+
+* Vviinn Results: send the result load and view once the new results arrive ([e759380](https://github.com/vviinn/widgets/commit/e7593807b281f3b7cf98dbe2cd955d5c5d5ba2e4))
+
 ## [2.230.0](https://github.com/vviinn/widgets/compare/v2.229.0...v2.230.0) (2026-11-30)
 
 
