@@ -199,3 +199,23 @@ it("tells adding a favourite from removing it", async () => {
 
   expect(actions).toEqual(["add", "remove"]);
 });
+
+it("offers to add a favourite again once the card shows another product", async () => {
+  const page = await renderCard(
+    `<vviinn-product-card favorite-show product-id="a"></vviinn-product-card>`,
+  );
+  const actions: string[] = [];
+  page.root.addEventListener("vviinnAddToFavorite", (e: CustomEvent) =>
+    actions.push(`${e.detail.productId}:${e.detail.action}`),
+  );
+  const button = page.root.shadowRoot.querySelector<HTMLElement>(
+    "[part='favorite-button']",
+  );
+
+  button.click();
+  page.root.productId = "b";
+  await page.waitForChanges();
+  button.click();
+
+  expect(actions).toEqual(["a:add", "b:add"]);
+});

@@ -213,4 +213,5 @@ it("sends a favourite to tracking when it is added, not when it is removed", asy
   expect(trackedEvents()).toEqual([
     expect.objectContaining({ typ: "add_to_wishlist_event", product: "a" }),
   ]);
+  expect(trackedEvents()[0]).not.toHaveProperty("action");
 });

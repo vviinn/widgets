@@ -430,9 +430,11 @@ export class VviinnProductCard {
     });
   }
 
+  // A carousel reuses its cards for the next products, so the buttons' state goes with the old product
   @Watch("productId")
   productIdWatcher() {
     this.imageProps = this.getImageProps();
+    this.resetButtonStates();
   }
 
   @Watch("showSecondImage")

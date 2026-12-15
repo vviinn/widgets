@@ -490,8 +490,9 @@ export class VviinnVprWidget implements ComponentInterface {
 
   @Listen("vviinnAddToFavorite")
   async trackAddToWishlist({ detail }: FavoriteEvent) {
-    if (detail.action === "remove") return;
-    this.trackProductEvent(detail, "wishlist");
+    const { action, ...product } = detail;
+    if (action === "remove") return;
+    this.trackProductEvent(product, "wishlist");
   }
 
   @Listen("vviinnUpdatingAllCardsFinished")

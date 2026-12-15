@@ -968,9 +968,10 @@ export class VviinnResults {
 
   @Listen("vviinnAddToFavorite")
   trackAddToFavorite({ detail }: FavoriteEvent) {
-    if (!this.isOwnCard(detail) || detail.action === "remove") return;
+    const { action, ...product } = detail;
+    if (!this.isOwnCard(product) || action === "remove") return;
 
-    const eventBody = this.createTrackingEventBody(detail);
+    const eventBody = this.createTrackingEventBody(product);
     const addToWishlistEvent: ProductEvent = createAddToWishlistEvent(
       this.getCampaignType(),
     )(eventBody);
