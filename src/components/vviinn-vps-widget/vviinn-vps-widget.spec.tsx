@@ -9,14 +9,54 @@ jest.mock("../../store/store", () => ({
 
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnVpsWidget } from "./vviinn-vps-widget";
+import { trackEvent } from "../../store/store";
 import { resetStore, useSearchStore } from "../../store/search.store";
+import type { SearchType } from "../../searchSession/searchSession";
 import type { BasicEventData } from "../../recommendation/events";
+
+const trackedEvents = () =>
+  (trackEvent as jest.Mock).mock.calls.map(([event]) => event);
+
+const widgetEvents = () =>
+  trackedEvents().filter(({ typ }) => typ === "widget_event");
 
 beforeEach(() => {
   jest.clearAllMocks();
   resetStore("widget");
   resetStore("components");
 });
+
+const closeWidget = async () => {
+  const page = await newSpecPage({
+    components: [VviinnVpsWidget],
+    html: `<vviinn-vps-widget token="t"></vviinn-vps-widget>`,
+  });
+  // Mock-doc elements have no scroll(), which closing the modal calls
+  page.root.shadowRoot
+    .querySelectorAll("[id]")
+    .forEach((element) => Object.assign(element, { scroll: () => {} }));
+
+  page.root.shadowRoot.querySelector("vviinn-overlayed-modal").dispatchEvent(
+    new CustomEvent("vviinnWidgetClose", {
+      detail: { campaignTypeId: "VPS" },
+    }),
+  );
+};
+
+it.each<SearchType>(["text", "image"])(
+  "reports its close as VPS after a %s search",
+  async (searchType) => {
+    useSearchStore(true).state.searchType = searchType;
+
+    await closeWidget();
+
+    expect(widgetEvents().pop()).toMatchObject({
+      action: "close",
+      widget: "VPS",
+      campaignTypeName: "Visual Search",
+    });
+  },
+);
 
 it("describes its own search as visual when it leaves the results to the page, whatever the page searched", async () => {
   useSearchStore(false).state.searchType = "text";

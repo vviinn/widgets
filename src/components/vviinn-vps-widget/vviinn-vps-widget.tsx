@@ -600,6 +600,7 @@ export class VviinnVpsWidget {
     this.el.classList.add("bordered");
   };
 
+  // Load, open and close belong to the widget, not to the search inside it, so they pair up as VPS
   private trackWidgetEvent(action: WidgetAction) {
     const { campaignTypeId, ...rest } = this.getBasicEventData();
 
@@ -607,6 +608,7 @@ export class VviinnVpsWidget {
       action,
       session_id: this.uiSessionId,
       ...rest,
+      campaignTypeName: campaignTypeNames.VPS,
     };
     const widgetEvent: WidgetEvent = createWidgetEvent("VPS")(eventBody);
     trackEvent(widgetEvent, this.token, this.apiPath);
