@@ -128,6 +128,20 @@ describe("makeTextSearchRequest", () => {
     expect(state.loadingMoreResults).toBe(false);
   });
 
+  it("keeps the newer search on screen when an older one fails", async () => {
+    const { respond } = mockClient(textSearchSessionClient);
+
+    const older = makeTextSearchRequest("components", "sofa", "token");
+    const newer = makeTextSearchRequest("components", "lamp", "token");
+    await respond(1, page("t2", "x"));
+    await newer;
+    await respond(0, failure);
+    await older;
+
+    expect(ids()).toEqual(["x"]);
+    expect(state.searchStatus).toBe("success");
+  });
+
   it("drops a next page that answers after a new search started", async () => {
     const { respond } = await searchFirstPage();
 

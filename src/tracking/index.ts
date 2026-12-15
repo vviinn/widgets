@@ -5,6 +5,7 @@ import {
   ADD_TO_BASKET_EVENT_TYPE,
   ADD_TO_WISHLIST_EVENT_TYPE,
   FILTER_EVENT_TYPE,
+  NO_RESULT_EVENT_TYPE,
   SEARCH_EVENT_TYPE,
   PRODUCT_CLICK_EVENT_TYPE,
   PRODUCT_LOAD_EVENT_TYPE,
@@ -14,16 +15,20 @@ import {
   WIDGET_EVENT_TYPE,
 } from "./models";
 
+const RESULT_EVENT_TYPES = {
+  load: RESULT_LOAD_EVENT_TYPE,
+  view: RESULT_VIEW_EVENT_TYPE,
+  "no-result": NO_RESULT_EVENT_TYPE,
+} as const satisfies Record<ResultEventType, string>;
+
 export const createResultEventByType = (
   type: ResultEventType,
   widget: Widget,
-) => {
-  const typ = type === "load" ? RESULT_LOAD_EVENT_TYPE : RESULT_VIEW_EVENT_TYPE;
-  return createTrackingEvent({
+) =>
+  createTrackingEvent({
     widget,
-    typ,
+    typ: RESULT_EVENT_TYPES[type],
   });
-};
 
 export const createProductEventByType = (
   type: ProductEventType,

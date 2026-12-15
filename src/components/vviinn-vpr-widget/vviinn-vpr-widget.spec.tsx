@@ -7,6 +7,14 @@ jest.mock("../../store/store", () => ({
   trackEvent: jest.fn(() => Promise.resolve()),
 }));
 
+let recommendationsAnswer: E.Either<unknown, unknown>;
+// The service is curried over body, headers and API path before it runs
+jest.mock("../../campaign/CampaignService", () => ({
+  getRecommendationsService: () => () => () => () => () =>
+    Promise.resolve(recommendationsAnswer),
+}));
+
+import * as E from "fp-ts/Either";
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnVprWidget } from "./vviinn-vpr-widget";
 import { trackEvent } from "../../store/store";
@@ -16,20 +24,24 @@ type WithResponse = {
   handleRecommendationsSuccess: (response: unknown) => void;
 };
 
+const response = (productIds: string[], usageId?: string) => ({
+  usageId,
+  data: { products: productIds.map((productId) => ({ productId })) },
+  interactions: { dynamicFilters: [] },
+});
+
 const respond = (widget: unknown, productIds: string[], usageId?: string) =>
-  (widget as WithResponse).handleRecommendationsSuccess({
-    usageId,
-    data: { products: productIds.map((productId) => ({ productId })) },
-    interactions: { dynamicFilters: [] },
-  });
+  (widget as WithResponse).handleRecommendationsSuccess(
+    response(productIds, usageId),
+  );
 
 const trackedEvents = () =>
   (trackEvent as jest.Mock).mock.calls.map(([event]) => event);
 
-const setup = () =>
+const setup = (attributes = "") =>
   newSpecPage({
     components: [VviinnVprWidget],
-    html: `<vviinn-vpr-widget token="t" campaign-type="VPR"></vviinn-vpr-widget>`,
+    html: `<vviinn-vpr-widget token="t" campaign-type="VPR" ${attributes}></vviinn-vpr-widget>`,
   });
 
 it("reports the recommendations loaded once per response", async () => {
@@ -98,4 +110,42 @@ it("sends a favourite to tracking when it is added, not when it is removed", asy
     expect.objectContaining({ typ: "add_to_wishlist_event", product: "a" }),
   ]);
   expect(trackedEvents()[0]).not.toHaveProperty("action");
+});
+
+describe("no result", () => {
+  const load = async (answer: E.Either<unknown, unknown>) => {
+    recommendationsAnswer = answer;
+    await setup(`product-id="p"`);
+  };
+  const resultEvents = () =>
+    trackedEvents().filter(({ typ }) =>
+      ["result_load_event", "no_result_event"].includes(typ),
+    );
+
+  beforeEach(() => (trackEvent as jest.Mock).mockClear());
+
+  it("sends no result without a usage ID when the recommendations fail", async () => {
+    await load(E.left({ kind: "network error" }));
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "no_result_event", widget: "VPR" }),
+    ]);
+    expect(resultEvents()[0]).not.toHaveProperty("usageId");
+  });
+
+  it("sends no result instead of the result load when no product is recommended", async () => {
+    await load(E.right(response([], "u1")));
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "no_result_event", usageId: "u1" }),
+    ]);
+  });
+
+  it("sends only the result load when products are recommended", async () => {
+    await load(E.right(response(["a"], "u1")));
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "result_load_event", usageId: "u1" }),
+    ]);
+  });
 });

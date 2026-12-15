@@ -14,7 +14,7 @@ jest.mock("../../searchSession/searchSession", () => ({
 }));
 
 import * as E from "fp-ts/Either";
-import { newSpecPage } from "@stencil/core/testing";
+import { newSpecPage, SpecPage } from "@stencil/core/testing";
 import { VviinnResults } from "./vviinn-results";
 import { trackEvent } from "../../store/store";
 import {
@@ -60,6 +60,13 @@ const render = (attributes = "") =>
     components: [VviinnResults],
     html: `<vviinn-results token="t" ${attributes}></vviinn-results>`,
   });
+
+/** A new search starts: the store rearms the result events and shows the loading status. */
+const startSearch = async (page: SpecPage) => {
+  resetResultEvents("components");
+  state.searchStatus = "loading";
+  await page.waitForChanges();
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -125,9 +132,7 @@ describe("usage ID", () => {
     });
     await page.waitForChanges();
 
-    resetResultEvents("components");
-    state.searchStatus = "loading";
-    await page.waitForChanges();
+    await startSearch(page);
     Object.assign(state, {
       searchStatus: "success",
       results: products("b"),
@@ -154,9 +159,7 @@ describe("usage ID", () => {
     });
     await page.waitForChanges();
 
-    resetResultEvents("components");
-    state.searchStatus = "loading";
-    await page.waitForChanges();
+    await startSearch(page);
     page.root.dispatchEvent(productView("a"));
     Object.assign(state, {
       searchStatus: "success",
@@ -214,4 +217,116 @@ it("sends a favourite to tracking when it is added, not when it is removed", asy
     expect.objectContaining({ typ: "add_to_wishlist_event", product: "a" }),
   ]);
   expect(trackedEvents()[0]).not.toHaveProperty("action");
+});
+
+describe("no result", () => {
+  const resultEvents = () =>
+    trackedEvents().filter(({ typ }) =>
+      ["result_load_event", "no_result_event"].includes(typ),
+    );
+
+  /** A new search starts and its response arrives. */
+  const answer = async (
+    page: SpecPage,
+    results: Recommendation[],
+    usageId: string,
+  ) => {
+    await startSearch(page);
+    Object.assign(state, { searchStatus: "success", results, usageId });
+    await page.waitForChanges();
+  };
+
+  beforeEach(() => {
+    state.searchType = "text";
+  });
+
+  it("sends no result without a usage ID when a new search fails", async () => {
+    const page = await render();
+    await startSearch(page);
+
+    state.searchStatus = "error";
+    await page.waitForChanges();
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "no_result_event", widget: "TPS" }),
+    ]);
+    expect(resultEvents()[0]).not.toHaveProperty("usageId");
+  });
+
+  it("sends no result with the usage ID of a response that brings no products", async () => {
+    const page = await render();
+    state.searchType = "image";
+
+    await answer(page, [], "u1");
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({
+        typ: "no_result_event",
+        widget: "VPS",
+        usageId: "u1",
+      }),
+    ]);
+  });
+
+  it("sends only the result load when a search brings products", async () => {
+    const page = await render();
+
+    await answer(page, products("a"), "u1");
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "result_load_event", usageId: "u1" }),
+    ]);
+  });
+
+  it("sends one no result per response, however often the results render", async () => {
+    const page = await render();
+    await answer(page, [], "u1");
+
+    state.loadingMoreResults = true;
+    await page.waitForChanges();
+    state.loadingMoreResults = false;
+    await page.waitForChanges();
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "no_result_event" }),
+    ]);
+  });
+
+  it("sends nothing more when a next page fails or brings nothing", async () => {
+    const page = await render();
+    await answer(page, products("a"), "u1");
+
+    state.loadingMoreResults = true;
+    await page.waitForChanges();
+    Object.assign(state, { loadingMoreResults: false, hasMoreResults: false });
+    await page.waitForChanges();
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "result_load_event" }),
+    ]);
+  });
+
+  it("sends no result with the new usage ID when a filter leaves no products", async () => {
+    const page = await render();
+
+    await answer(page, products("a"), "u1");
+    await answer(page, [], "u2");
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "result_load_event", usageId: "u1" }),
+      expect.objectContaining({ typ: "no_result_event", usageId: "u2" }),
+    ]);
+  });
+
+  it("sends the result load of a search that follows one without results", async () => {
+    const page = await render();
+
+    await answer(page, [], "u1");
+    await answer(page, products("a"), "u2");
+
+    expect(resultEvents()).toEqual([
+      expect.objectContaining({ typ: "no_result_event", usageId: "u1" }),
+      expect.objectContaining({ typ: "result_load_event", usageId: "u2" }),
+    ]);
+  });
 });

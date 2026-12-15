@@ -10,6 +10,7 @@ const WIDGET_EVENT_TYPE = "widget_event";
 const RESULT_LOAD_EVENT_TYPE = "result_load_event";
 const RESULT_VIEW_EVENT_TYPE = "result_view_event";
 const ADD_TO_WISHLIST_EVENT_TYPE = "add_to_wishlist_event";
+const NO_RESULT_EVENT_TYPE = "no_result_event";
 
 export {
   PRODUCT_LOAD_EVENT_TYPE,
@@ -22,6 +23,7 @@ export {
   RESULT_LOAD_EVENT_TYPE,
   RESULT_VIEW_EVENT_TYPE,
   ADD_TO_WISHLIST_EVENT_TYPE,
+  NO_RESULT_EVENT_TYPE,
 };
 
 export type WidgetEvents =
@@ -34,7 +36,8 @@ export type WidgetEvents =
   | "add_to_basket_event"
   | "add_to_wishlist_event"
   | "result_load_event"
-  | "result_view_event";
+  | "result_view_event"
+  | "no_result_event";
 
 export type WidgetEventType = {
   widget: Widget;

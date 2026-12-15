@@ -1,5 +1,6 @@
 import {
   FilterAction,
+  NoResultEvent,
   ProductClickEvent,
   ProductLoadEvent,
   ProductViewEvent,
@@ -97,14 +98,14 @@ export type CrossSellingClickEventData = {
 };
 
 export type ProductEventType = "load" | "view" | "click";
-export type ResultEventType = "load" | "view";
+export type ResultEventType = "load" | "view" | "no-result";
 
 export type ProductEvent =
   | ProductLoadEvent
   | ProductClickEvent
   | ProductViewEvent;
 
-export type ResultEvent = ResultLoadEvent | ResultViewEvent;
+export type ResultEvent = ResultLoadEvent | ResultViewEvent | NoResultEvent;
 
 export type SearchIdEventData = {
   isTriggeredByVpsWidget: boolean;

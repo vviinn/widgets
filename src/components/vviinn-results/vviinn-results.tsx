@@ -16,8 +16,6 @@ import { pipe } from "fp-ts/lib/function";
 import {
   AddToBasketEvent,
   FilterEvent,
-  ResultLoadEvent,
-  ResultViewEvent,
   Widget,
   WidgetEvent,
 } from "vviinn-tracking-client-ts";
@@ -56,6 +54,7 @@ import {
   ProductCardEventData,
   ProductEvent,
   ProductEventType,
+  ResultEvent,
   ResultEventType,
   TextSearchEvent,
   TriggerSourceEvent,
@@ -982,15 +981,14 @@ export class VviinnResults {
   private trackResultEvent(type: ResultEventType) {
     const { campaignTypeId, ...rest } = this.getBasicEventData();
 
-    const resultEvent: ResultViewEvent | ResultLoadEvent =
-      createResultEventByType(
-        type,
-        campaignTypeId as Widget,
-      )({
-        session_id: this.uiSessionId,
-        ...addIfNotEmpty("usageId", this.getUsageId()),
-        ...rest,
-      });
+    const resultEvent: ResultEvent = createResultEventByType(
+      type,
+      campaignTypeId as Widget,
+    )({
+      session_id: this.uiSessionId,
+      ...addIfNotEmpty("usageId", this.getUsageId()),
+      ...rest,
+    });
 
     trackEvent(resultEvent, this.token, this.apiPath);
   }
@@ -1028,6 +1026,17 @@ export class VviinnResults {
       ...addIfNotEmpty("widgetId", this.widgetElementId),
     };
   };
+
+  /** A failed or empty response takes the result load's place, once per response like it. */
+  private trackNoResult() {
+    const errorType = this.getCurrentErrorType();
+    const isNoResult =
+      errorType === "server-error" || errorType === "empty-results";
+    if (this.useInnerState || this.state.resultLoaded || !isNoResult) return;
+
+    this.trackResultEvent("no-result");
+    this.state.resultLoaded = true;
+  }
 
   private getCurrentErrorType(): ErrorType | null {
     const resultsLength = this.getResults().length;
@@ -1210,6 +1219,7 @@ export class VviinnResults {
   }
 
   render() {
+    this.trackNoResult();
     const resultsLength = this.getResults().length;
     // An open discovery panel can sit past the last card, at the end of its row
     const showMoreOrder =

@@ -30,8 +30,6 @@ import { Recommendation } from "../../interfaces";
 import { SlotSkeleton, slotChangeListener } from "../customized-slots";
 
 import {
-  ResultLoadEvent,
-  ResultViewEvent,
   WidgetAction,
   WidgetEvent,
   AddToBasketEvent,
@@ -44,6 +42,7 @@ import {
   ProductCardEventData,
   ProductEventType,
   ProductEvent,
+  ResultEvent,
   ResultEventType,
   ChangedFiltersEventData,
   TriggerSourceEventData,
@@ -522,17 +521,22 @@ export class VviinnVprWidget implements ComponentInterface {
     trackEvent(widgetEvent, this.token, this.apiPath);
   }
 
-  private trackResultEvent(type: ResultEventType) {
+  private trackResultEvent(
+    type: ResultEventType,
+    usageId: string | null = this.usageId,
+  ) {
     const { campaignTypeId, ...rest } = this.getBasicEventData();
 
     const eventBody = {
       session_id: this.uiSessionId,
-      ...addIfNotEmpty("usageId", this.usageId),
+      ...addIfNotEmpty("usageId", usageId),
       ...rest,
     };
 
-    const resultEvent: ResultViewEvent | ResultLoadEvent =
-      createResultEventByType(type, this.trackingCampaignType)(eventBody);
+    const resultEvent: ResultEvent = createResultEventByType(
+      type,
+      this.trackingCampaignType,
+    )(eventBody);
     trackEvent(resultEvent, this.token, this.apiPath);
   }
 
@@ -594,6 +598,8 @@ export class VviinnVprWidget implements ComponentInterface {
       E.fold(
         (error) => {
           this.handleError(error);
+          // A failed call returns no usage ID; the one held belongs to the last response
+          this.trackResultEvent("no-result", null);
           this.vviinnNoResult.emit(this.getBasicEventData());
           this.vviinnRecommendationsLoaded.emit();
           this.setLoading(false);
@@ -618,7 +624,7 @@ export class VviinnVprWidget implements ComponentInterface {
   }: SimilarProductsResponse | CrossSellingResponse) {
     this.usageId = usageId ?? null;
     this.vviinnResultLoad.emit(this.getBasicEventData());
-    this.trackResultEvent("load");
+    this.trackResultEvent(data.products.length > 0 ? "load" : "no-result");
     this.resultViewed = false;
     this.dynamicFilters =
       interactions.dynamicFilters as ResponseDynamicFilterItem[];
