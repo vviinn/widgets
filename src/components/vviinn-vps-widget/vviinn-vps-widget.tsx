@@ -486,7 +486,11 @@ export class VviinnVpsWidget {
   }
 
   private getBasicEventData = (isTextSearch?: boolean): BasicEventData => {
-    const activeCampaign = this.isTextSearch() || isTextSearch ? "TPS" : "VPS";
+    // Without its own results the widget shares the page's store, whose search type is the page's
+    const activeCampaign =
+      (this.showInWidget && this.isTextSearch()) || isTextSearch
+        ? "TPS"
+        : "VPS";
     return {
       campaignTypeId: activeCampaign,
       campaignTypeName: campaignTypeNames[activeCampaign],
