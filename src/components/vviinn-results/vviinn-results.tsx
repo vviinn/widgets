@@ -899,8 +899,10 @@ export class VviinnResults {
   @Watch("textSearchQuery")
   watchTextSearchQuery(newQuery: string) {
     if (this.showInWidget) return;
+    // A page that writes a submitted search back to the prop repeats a search already sent
+    const isNewSearch = newQuery && newQuery !== this.state.searchedTextQuery;
     setTextSearchQuery(this.storeName, newQuery);
-    newQuery && this.trackTextSearch();
+    isNewSearch && this.trackTextSearch();
     this.getTextSearchResults();
   }
 

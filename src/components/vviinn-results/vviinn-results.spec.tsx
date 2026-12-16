@@ -287,6 +287,16 @@ describe("text search event", () => {
     expect(searchEvents()).toHaveLength(1);
   });
 
+  it("sends a submitted search once when the page writes it back to text-search-query", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    startSearch(page, "hose");
+    page.root.setAttribute("text-search-query", "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
   it("sends a search the shopper submits again after the one on load", async () => {
     const page = await renderAt("https://shop.test/search?query=kleid");
 
