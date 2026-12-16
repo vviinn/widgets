@@ -109,6 +109,8 @@ export type TextSearchEventData = {
   query: string;
   requestId?: string;
   isTriggeredByVpsWidget?: boolean;
+  /** The query the page loaded with, not one the shopper submitted */
+  isInitialQuery?: boolean;
 };
 
 export type ChangedFiltersEventData = {

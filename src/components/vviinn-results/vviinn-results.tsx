@@ -320,6 +320,7 @@ export class VviinnResults {
   private state?: SearchStore;
   private storeName?: SearchStoreName;
   private disposeStoreListener?: () => void;
+  private trackedInitialQuery?: string;
   private resizeObserver: ResizeObserver = new ResizeObserver(() => {
     this.calculateColumns();
     this.calculateCardHeight();
@@ -714,6 +715,13 @@ export class VviinnResults {
 
     setTextSearchQuery(this.storeName, detail.query);
 
+    if (detail.isInitialQuery) this.trackInitialTextSearch(detail.query);
+    else this.trackTextSearch();
+
+    this.getTextSearchResults();
+  };
+
+  private trackTextSearch() {
     const { campaignTypeId, ...rest } = this.getBasicEventData("TPS");
     const textSearchStartedEvent: WidgetEvent = createWidgetEvent("TPS")({
       action: "search",
@@ -722,9 +730,14 @@ export class VviinnResults {
     });
 
     trackEvent(textSearchStartedEvent, this.token, this.apiPath);
+  }
 
-    this.getTextSearchResults();
-  };
+  /** The page's query can reach the results both from the URL and from the search bar, whichever loads first. */
+  private trackInitialTextSearch(query: string) {
+    if (this.trackedInitialQuery === query) return;
+    this.trackedInitialQuery = query;
+    this.trackTextSearch();
+  }
 
   private filtersChangedHandler = async ({ detail }: ChangedFiltersEvent) => {
     const { filters, isTriggeredByVpsWidget } = detail;
@@ -870,6 +883,9 @@ export class VviinnResults {
     if (effectiveTextSearchQuery && !this.state.textSearchQuery) {
       setTextSearchQuery(this.storeName, effectiveTextSearchQuery);
     }
+    if (!this.showInWidget && this.state.textSearchQuery) {
+      this.trackInitialTextSearch(this.state.textSearchQuery);
+    }
     !this.showInWidget && this.getTextSearchResults();
   }
 
@@ -884,6 +900,7 @@ export class VviinnResults {
   watchTextSearchQuery(newQuery: string) {
     if (this.showInWidget) return;
     setTextSearchQuery(this.storeName, newQuery);
+    newQuery && this.trackTextSearch();
     this.getTextSearchResults();
   }
 
