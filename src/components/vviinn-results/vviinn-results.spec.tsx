@@ -297,8 +297,43 @@ describe("text search event", () => {
     expect(searchEvents()).toHaveLength(1);
   });
 
-  it("sends a search the shopper submits again after the one on load", async () => {
+  it("sends a submitted search once when the page writes it back to text-search-query before the results hear it", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    page.root.setAttribute("text-search-query", "hose");
+    startSearch(page, "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a query set through text-search-query after load once when the search bar passes it on load too", async () => {
+    const page = await renderAt("https://shop.test/search");
+
+    page.root.setAttribute("text-search-query", "kleid");
+    await page.waitForChanges();
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends the query a new search bar passes on load after other searches", async () => {
     const page = await renderAt("https://shop.test/search?query=kleid");
+
+    startSearch(page, "hose");
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(3);
+  });
+
+  it("sends a search the shopper submits again after the one on load", async () => {
+    (textSearchSessionClient as jest.Mock).mockReturnValueOnce(() =>
+      Promise.resolve(
+        E.right({ requestId: "r1", usageId: "u1", data: { products: [] } }),
+      ),
+    );
+    const page = await renderAt("https://shop.test/search?query=kleid");
+    await page.waitForChanges();
 
     startSearch(page, "kleid");
 

@@ -320,7 +320,6 @@ export class VviinnResults {
   private state?: SearchStore;
   private storeName?: SearchStoreName;
   private disposeStoreListener?: () => void;
-  private trackedInitialQuery?: string;
   private resizeObserver: ResizeObserver = new ResizeObserver(() => {
     this.calculateColumns();
     this.calculateCardHeight();
@@ -716,7 +715,7 @@ export class VviinnResults {
     setTextSearchQuery(this.storeName, detail.query);
 
     if (detail.isInitialQuery) this.trackInitialTextSearch(detail.query);
-    else this.trackTextSearch();
+    else if (!this.isTextSearchLoading(detail.query)) this.trackTextSearch();
 
     this.getTextSearchResults();
   };
@@ -732,11 +731,20 @@ export class VviinnResults {
     trackEvent(textSearchStartedEvent, this.token, this.apiPath);
   }
 
-  /** The page's query can reach the results both from the URL and from the search bar, whichever loads first. */
+  /** The page's query can reach the results from the URL, text-search-query and the search bar, in any order. */
   private trackInitialTextSearch(query: string) {
-    if (this.trackedInitialQuery === query) return;
-    this.trackedInitialQuery = query;
+    if (query === this.state.searchedTextQuery) return;
     this.trackTextSearch();
+  }
+
+  /** A page that writes a submitted search back to text-search-query starts it before the search bar's event arrives. */
+  private isTextSearchLoading(query: string) {
+    const { searchType, searchStatus, searchedTextQuery } = this.state;
+    return (
+      searchType === "text" &&
+      searchStatus === "loading" &&
+      searchedTextQuery === query
+    );
   }
 
   private filtersChangedHandler = async ({ detail }: ChangedFiltersEvent) => {
