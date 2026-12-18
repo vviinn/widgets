@@ -93,10 +93,19 @@ export const resources: Resource = {
           "Energieeffizienzklasse {{energyClass}} auf einer Skala von {{minClass}} bis {{maxClass}}",
         iconAltWithClassOnly: "Energieeffizienzklasse {{energyClass}}",
       },
+      sorting: {
+        relevance: "Relevanz",
+        priceAsc: "Preis: aufsteigend",
+        priceDesc: "Preis: absteigend",
+        name: "Name",
+      },
       a11y: {
         // General UI
         closeButton: "Fenster schließen",
         backButton: "Zurück",
+        sortResults: "Ergebnisse sortieren",
+        sortResultsActive: "Ergebnisse sortieren: {{label}}",
+        resetSorting: "Sortierung zurücksetzen",
 
         // Search & Input
         speechButton: "Spracheingabe starten",
@@ -238,10 +247,19 @@ export const resources: Resource = {
           "Energy efficiency class {{energyClass}} on a scale from {{minClass}} to {{maxClass}}",
         iconAltWithClassOnly: "Energy efficiency class {{energyClass}}",
       },
+      sorting: {
+        relevance: "Relevance",
+        priceAsc: "Price: Low to High",
+        priceDesc: "Price: High to Low",
+        name: "Name",
+      },
       a11y: {
         // General UI
         closeButton: "Close window",
         backButton: "Go back",
+        sortResults: "Sort results",
+        sortResultsActive: "Sort results: {{label}}",
+        resetSorting: "Reset sorting",
 
         // Search & Input
         speechButton: "Start speech input",

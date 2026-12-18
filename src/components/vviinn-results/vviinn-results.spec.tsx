@@ -22,8 +22,11 @@ import {
   resetStore,
   useSearchStore,
 } from "../../store/search.store";
-import { productListingPageSessionClient } from "../../searchSession/searchSession";
-import type { Recommendation } from "../../interfaces";
+import {
+  productListingPageSessionClient,
+  textSearchSessionClient,
+} from "../../searchSession/searchSession";
+import type { Recommendation, Sorting } from "../../interfaces";
 
 class NoopObserver {
   observe() {}
@@ -195,5 +198,133 @@ describe("usage ID", () => {
         expect.objectContaining({ product: "a", usageId: "l1" }),
       ]),
     );
+  });
+});
+
+describe("sorting", () => {
+  const byPriceAsc = { attribute: "price", order: "asc" as const };
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  /** Keeps the text search bodies sent; the requests stay open. */
+  const textSearchBodies = () => {
+    const bodies: Record<string, unknown>[] = [];
+    (textSearchSessionClient as jest.Mock).mockImplementation(
+      (init: RequestInit) => {
+        bodies.push(JSON.parse(init.body as string));
+        return () => new Promise(() => undefined);
+      },
+    );
+    return bodies;
+  };
+
+  const renderTextResults = async (attributes = "sorting-show") => {
+    const page = await render(attributes);
+    Object.assign(state, {
+      searchType: "text",
+      searchStatus: "success",
+      searchedTextQuery: "sofa",
+      textSearchId: "t1",
+      results: products("a", "b"),
+    });
+    await page.waitForChanges();
+    return page;
+  };
+
+  type Page = Awaited<ReturnType<typeof render>>;
+
+  const sortingControl = (page: Page) =>
+    page.root.shadowRoot.querySelector("vviinn-sorting");
+
+  const pick = async (page: Page, sorting: Sorting | null) => {
+    sortingControl(page).dispatchEvent(
+      new CustomEvent("vviinnSortingChange", { detail: sorting }),
+    );
+    await page.waitForChanges();
+    await flush();
+  };
+
+  it("shows the control only when sorting-show is set", async () => {
+    expect(sortingControl(await renderTextResults(""))).toBeNull();
+    expect(sortingControl(await renderTextResults())).not.toBeNull();
+  });
+
+  it("loads the first page of the search on screen in the order picked", async () => {
+    const bodies = textSearchBodies();
+    const page = await renderTextResults();
+
+    await pick(page, byPriceAsc);
+
+    expect(state.sorting).toEqual(byPriceAsc);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      query: "sofa",
+      requestId: "t1",
+      sorting: byPriceAsc,
+    });
+    expect(bodies[0]).not.toHaveProperty("offset");
+  });
+
+  it("sends nothing when the order picked is the one on screen", async () => {
+    const bodies = textSearchBodies();
+    const page = await renderTextResults();
+    state.sorting = { ...byPriceAsc };
+
+    await pick(page, byPriceAsc);
+
+    expect(bodies).toHaveLength(0);
+  });
+
+  it("returns to relevance when the sorting is cleared", async () => {
+    const bodies = textSearchBodies();
+    const page = await renderTextResults();
+    state.sorting = byPriceAsc;
+
+    await pick(page, null);
+
+    expect(state.sorting).toBeNull();
+    expect(bodies[0]).not.toHaveProperty("sorting");
+  });
+
+  it("keeps the sorting when the filters change", async () => {
+    const bodies = textSearchBodies();
+    await renderTextResults();
+    state.sorting = byPriceAsc;
+
+    document.dispatchEvent(
+      new CustomEvent("vviinnFiltersChanged", {
+        detail: {
+          filters: [{ column: "color", values: ["red"] }],
+          isTriggeredByVpsWidget: false,
+        },
+      }),
+    );
+    await flush();
+
+    expect(bodies[0]).toMatchObject({ sorting: byPriceAsc });
+  });
+
+  it("returns to relevance for a new text search", async () => {
+    const bodies = textSearchBodies();
+    await renderTextResults();
+    state.sorting = byPriceAsc;
+
+    document.dispatchEvent(
+      new CustomEvent("vviinnTextSearchStarted", {
+        detail: { query: "lamp", isTriggeredByVpsWidget: false },
+      }),
+    );
+    await flush();
+
+    expect(state.sorting).toBeNull();
+    expect(bodies[0]).toMatchObject({ query: "lamp" });
+    expect(bodies[0]).not.toHaveProperty("sorting");
+  });
+
+  it("hides the control while there are no results to sort", async () => {
+    const page = await renderTextResults();
+    Object.assign(state, { searchStatus: "error", results: [] });
+    await page.waitForChanges();
+
+    expect(sortingControl(page)).toBeNull();
   });
 });

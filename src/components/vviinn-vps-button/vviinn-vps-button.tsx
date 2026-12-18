@@ -76,6 +76,11 @@ import { initializeLocale } from "../../locale";
  * @part start-camera_button - Start Camera Button.
  * @part products - Products container.
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
+ * @part sorting-row - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
+ * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
+ * @part sorting-chip-label - Name of the picked sorting option inside the chip.
+ * @part sorting-options - List of the sorting options.
+ * @part sorting-option - Button of a sorting option.
  * @part product-card - Product Card itself.
  * @part brand - Brand inside Product Card.
  * @part product-type - Product Type inside Product Card.
@@ -188,6 +193,11 @@ export class VviinnVpsButton {
    * @since 2.230.0
    */
   @Prop() loadMore: LoadMoreMode = "none";
+  /**
+   * Show a chip that sorts the results by price or name.
+   * @since 2.232.0
+   */
+  @Prop() sortingShow: boolean = false;
   /** Show editable input fields in interval filters instead of readonly labels */
   @Prop() showIntervalInputs: boolean = false;
   /** URL to external CSS file for custom styling */
@@ -392,6 +402,7 @@ export class VviinnVpsButton {
           addToBasketShow={this.addToBasketShow}
           addPriceContainer={this.addPriceContainer}
           loadMore={this.loadMore}
+          sortingShow={this.sortingShow}
           showIntervalInputs={this.showIntervalInputs}
           replaceSlotsContentInButton={this.replaceSlotsContent.bind(this)}
           oneClickDiscoveryMode={this.oneClickDiscoveryMode}

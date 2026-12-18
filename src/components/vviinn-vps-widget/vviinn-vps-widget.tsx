@@ -67,6 +67,7 @@ import {
   productCardParts,
   productCardsGridPart,
   showMoreButtonPart,
+  sortingParts,
   searchBarParts,
   searchWidgetButtonParts,
   searchWidgetFilterParts,
@@ -117,6 +118,11 @@ const CAMERA_START_DELAY = 500;
  * @part start-camera_button - Start Camera Button.
  * @part products - Products container.
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
+ * @part sorting-row - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
+ * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
+ * @part sorting-chip-label - Name of the picked sorting option inside the chip.
+ * @part sorting-options - List of the sorting options.
+ * @part sorting-option - Button of a sorting option.
  * @part product-card - Product Card itself.
  * @part image-container - Product Card's image container.
  * @part content-container - Product Card's content container.
@@ -222,6 +228,11 @@ export class VviinnVpsWidget {
    * @since 2.230.0
    */
   @Prop() loadMore: LoadMoreMode = "none";
+  /**
+   * Show a chip that sorts the results by price or name.
+   * @since 2.232.0
+   */
+  @Prop() sortingShow: boolean = false;
   /** Show editable input fields in interval filters instead of readonly labels */
   @Prop() showIntervalInputs: boolean = false;
   /** URL to external CSS file for custom styling */
@@ -791,7 +802,7 @@ export class VviinnVpsWidget {
   render() {
     return (
       <Host
-        exportparts={`${modalParts}, ${productCardParts}, ${searchBarParts}, ${searchWidgetFilterParts}, ${searchWidgetButtonParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${suggestionsParts}`}
+        exportparts={`${modalParts}, ${productCardParts}, ${searchBarParts}, ${searchWidgetFilterParts}, ${searchWidgetButtonParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${sortingParts}, ${suggestionsParts}`}
       >
         {renderExternalCSS(this.cssUrl)}
 
@@ -1006,6 +1017,7 @@ export class VviinnVpsWidget {
                     }
                     addPriceContainer={this.addPriceContainer}
                     loadMore={this.loadMore}
+                    sortingShow={this.sortingShow}
                     oneClickDiscoveryMode={this.oneClickDiscoveryMode}
                     oneClickDiscoveryCampaigns={this.oneClickDiscoveryCampaigns}
                     parentSlots={[...this.parentSlots, ...this.slots]}

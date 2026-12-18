@@ -47,7 +47,8 @@ import {
 } from "../../components";
 import { ErrorType } from "../vviinn-error";
 import { campaignTypeNames } from "../../campaign/Campaign";
-import { TextSearchResponse } from "../../interfaces";
+import { Sorting, TextSearchResponse } from "../../interfaces";
+import { isSameSorting } from "../../store/helpers/isSameSorting";
 import {
   ChangedFiltersEvent,
   DynamicFilterInternalData,
@@ -87,6 +88,7 @@ import {
   showMoreButtonPart,
   listCardParts,
   contentCardParts,
+  sortingParts,
 } from "../../cssParts";
 import {
   findSlotElements,
@@ -179,6 +181,11 @@ export type ReplaceSlotsContentInParent = (
  * @part content-card-image-picture - Content card's image picture element.
  *
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
+ * @part sorting-row - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
+ * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
+ * @part sorting-chip-label - Name of the picked sorting option inside the chip.
+ * @part sorting-options - List of the sorting options.
+ * @part sorting-option - Button of a sorting option.
  *
  * @slot vviinn-results-vpr-icon - One-Click Discovery icon, hidden when `one-click-discovery-mode` is `unset`.
  * @slot vviinn-show-more-button-text - Text of the button that loads the next results. Rendered only if `load-more` is `button`.
@@ -271,6 +278,11 @@ export class VviinnResults {
    * @since 2.230.0
    */
   @Prop() loadMore: LoadMoreMode = "none";
+  /**
+   * Show a chip that sorts the results by price or name.
+   * @since 2.232.0
+   */
+  @Prop() sortingShow: boolean = false;
 
   /** One-Click Discovery Mode */
   @Prop() oneClickDiscoveryMode?: OneClickDiscoveryMode = "append-grid";
@@ -738,6 +750,13 @@ export class VviinnResults {
     this.loadCurrentSearchPage(0);
   };
 
+  private sortingChangeHandler = ({ detail }: CustomEvent<Sorting | null>) => {
+    if (isSameSorting(detail, this.state.sorting)) return;
+    this.state.sorting = detail;
+    resetResultEvents(this.storeName);
+    this.loadCurrentSearchPage(0);
+  };
+
   private filterTriggeredHandler = ({
     detail,
   }: CustomEvent<DynamicFilterInternalData>) => {
@@ -890,7 +909,10 @@ export class VviinnResults {
   @Watch("searchId")
   watchSearchId(newId: string) {
     if (this.showInWidget) return;
-    if (newId) this.getVisualSearchResults({ searchId: newId });
+    if (!newId) return;
+    // Another search, so it starts in relevance order
+    this.state.sorting = null;
+    this.getVisualSearchResults({ searchId: newId });
   }
 
   @Listen("vviinnProductLoad")
@@ -1195,6 +1217,15 @@ export class VviinnResults {
     ));
   }
 
+  private shouldShowSorting(resultsLength: number) {
+    return (
+      this.sortingShow &&
+      !this.useInnerState &&
+      !this.showAspectRatioError &&
+      resultsLength > 0
+    );
+  }
+
   private shouldShowMoreButton() {
     return (
       this.loadMore === "button" &&
@@ -1219,7 +1250,7 @@ export class VviinnResults {
           "show-in-widget": this.showInWidget,
           "matching-discovery": this.oneClickDiscoveryMode === "append-slider",
         }}
-        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}`}
+        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${sortingParts}`}
       >
         {renderExternalCSS(this.cssUrl)}
 
@@ -1243,6 +1274,15 @@ export class VviinnResults {
           id="vviinn-results-products"
           aria-busy={this.showNextPageSkeletons ? "true" : undefined}
         >
+          {this.shouldShowSorting(resultsLength) && (
+            <div class="sorting-row" part="sorting-row">
+              <vviinn-sorting
+                sorting={this.state.sorting}
+                exportparts={sortingParts}
+                onVviinnSortingChange={this.sortingChangeHandler}
+              />
+            </div>
+          )}
           {resultsLength > 0 && this.renderResults()}
           <div
             id="one-click-discovery-append"

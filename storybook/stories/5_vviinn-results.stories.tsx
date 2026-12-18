@@ -52,6 +52,7 @@ const initArgs = {
   oneClickDiscoveryMode: "append-grid",
   addPriceContainer: false,
   loadMore: "button",
+  sortingShow: true,
   favoriteShow: true,
   cssUrl: "",
   resultsPageUrl: "",

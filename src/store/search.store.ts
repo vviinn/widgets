@@ -24,6 +24,7 @@ import { imageFromFileTask } from "../Image/fromFile";
 import {
   ProductListingPageRequest,
   Rectangle,
+  Sorting,
   TextSearchRequest,
   VisualSearchRequest,
   VisualSearchResponse,
@@ -81,6 +82,8 @@ type AppStateDefaults = {
   croppedImageUrl: string | null;
   visualSearchStarted: boolean;
   requestFilters: RequestDynamicFilterItem[];
+  /** The order the shopper picked; null is relevance. A new search returns to relevance. */
+  sorting: Sorting | null;
   productListingPageId: string | null;
   pageSize: number;
 };
@@ -129,6 +132,7 @@ const appStateDefaults: AppStateDefaults = {
   croppedImageUrl: null,
   visualSearchStarted: false,
   requestFilters: [],
+  sorting: null,
   productListingPageId: null,
   pageSize: 0,
 };
@@ -567,6 +571,8 @@ export const makeVisualSearchRequest = async (
 ) => {
   const state = useStore(store);
   if (offset === 0) state.textSearchQuery = null;
+  // A new area is a new search, and a new search starts in relevance order
+  if (dropAppliedFilters) state.sorting = null;
   startLoading(state, offset, "image");
   state.visualSearchStarted = true;
 
@@ -601,6 +607,7 @@ export const makeVisualSearchRequest = async (
       dropAppliedFilters ? [] : state.requestFilters,
     ),
     ...(offset > 0 ? { offset } : {}),
+    ...addIfDefined("sorting", state.sorting),
     query: {
       ...addIfDefined("searchArea", searchRectangle),
     },
@@ -631,6 +638,7 @@ export type PagedSearchOptions = PageOptions & {
 
 export type ProductListingPageOptions = PagedSearchOptions & {
   dynamicFilters?: RequestDynamicFilterItem[];
+  sorting?: Sorting | null;
 };
 
 export const makeTextSearchRequest = async (
@@ -653,6 +661,7 @@ export const makeTextSearchRequest = async (
     ...addIfDefined("resultsCount", resultsCount),
     ...(offset > 0 ? { offset } : {}),
     ...addIfNotEmpty("dynamicFilters", state.requestFilters),
+    ...addIfDefined("sorting", state.sorting),
     ...addIfNotEmpty("campaign", state.campaignIdTextSearch),
     ...addNestedIfNotEmpty("staticFilters", {
       ...addIfNotEmpty("excluded", state.excluded),
@@ -702,6 +711,7 @@ export const fetchProductListingPage = (
     requestId,
     resultsCount,
     dynamicFilters,
+    sorting,
     offset = 0,
   }: ProductListingPageOptions = {},
 ) => {
@@ -728,6 +738,7 @@ export const fetchProductListingPage = (
     ...addIfDefined("dynamicFilters", dynamicFilters),
     ...addIfDefined("requestId", requestId),
     ...(offset > 0 ? { offset } : {}),
+    ...addIfDefined("sorting", sorting),
   };
 
   return pipe(
@@ -750,7 +761,10 @@ export const makeProductListingPageRequest = async (
   const isStale = startSearch("components");
 
   return await pipe(
-    fetchProductListingPage(column, value, token, options),
+    fetchProductListingPage(column, value, token, {
+      ...options,
+      sorting: state.sorting,
+    }),
     TE.map((sessionResponse) => {
       if (isStale()) return sessionResponse;
 

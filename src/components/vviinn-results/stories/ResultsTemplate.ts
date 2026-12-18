@@ -66,6 +66,7 @@ export const ResultsTemplate = (args) => {
     one-click-discovery-mode="${oneClickDiscoveryMode}"
     add-price-container="${addPriceContainer}"
     load-more="${loadMore}"
+    sorting-show="${args.sortingShow}"
     favorite-show="${args.favoriteShow}"
     one-click-discovery-campaigns="${oneClickDiscoveryCampaigns}"
     campaign-id-text-search="${campaignIdTextSearch}"

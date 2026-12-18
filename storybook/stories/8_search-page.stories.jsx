@@ -133,6 +133,7 @@ export const TextSearchResultsPage = (args) => {
         <vviinn-results 
           token="${vviinnToken}"  
           product-details-new-tab="true"
+          sorting-show="true"
           locale="en-US">
         </vviinn-results>
       </div>
@@ -172,6 +173,7 @@ export const ImageSearchResultsPage = (args) => {
           token="${vviinnToken}"  
           search-id="${searchId}"
           product-details-new-tab="true"
+          sorting-show="true"
           locale="en-US">
         </vviinn-results>
       </div>

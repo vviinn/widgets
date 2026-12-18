@@ -65,6 +65,7 @@ const Template = (args) => `
   add-to-basket-show="${args.addToBasketShow}"
   add-price-container="${args.addPriceContainer}"
   load-more="${args.loadMore}"
+  sorting-show="${args.sortingShow}"
   show-interval-inputs="${args.showIntervalInputs}"
   favorite-show="${args.favoriteShow}"
   one-click-discovery-mode="${args.oneClickDiscoveryMode}"
@@ -102,6 +103,7 @@ const initArgs = {
   addToBasketShow: false,
   addPriceContainer: false,
   loadMore: "none",
+  sortingShow: true,
   showIntervalInputs: false,
   favoriteShow: false,
   oneClickDiscoveryMode: "append-grid",

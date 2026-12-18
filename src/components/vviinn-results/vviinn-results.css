@@ -72,6 +72,19 @@
   padding: 0;
 }
 
+/* Above the cards' layers (up to 99), so the open options cover them */
+.sorting-row {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  position: relative;
+  z-index: 100;
+  display: flex;
+  margin-bottom: calc(
+    var(--spacing-200) -
+      var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
+  );
+}
+
 .hidden {
   visibility: hidden;
   height: 1px;
