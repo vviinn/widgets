@@ -2,19 +2,28 @@
 // jest.mock, so it has to precede the component import.
 jest.mock("swiper/modules", () => ({ Pagination: {} }));
 jest.mock("swiper/element", () => ({ register: jest.fn() }));
+jest.mock("../../store/store", () => ({
+  ...jest.requireActual("../../store/store"),
+  trackEvent: jest.fn(() => Promise.resolve()),
+}));
 
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnVprWidget } from "./vviinn-vpr-widget";
+import { trackEvent } from "../../store/store";
 
 type WithResponse = {
   handleRecommendationsSuccess: (response: unknown) => void;
 };
 
-const respond = (widget: unknown, productIds: string[]) =>
+const respond = (widget: unknown, productIds: string[], usageId?: string) =>
   (widget as WithResponse).handleRecommendationsSuccess({
+    usageId,
     data: { products: productIds.map((productId) => ({ productId })) },
     interactions: { dynamicFilters: [] },
   });
+
+const trackedEvents = () =>
+  (trackEvent as jest.Mock).mock.calls.map(([event]) => event);
 
 it("reports the recommendations loaded once per response", async () => {
   const page = await newSpecPage({
@@ -31,4 +40,43 @@ it("reports the recommendations loaded once per response", async () => {
   );
 
   expect(loaded).toBe(1);
+});
+
+describe("usage ID", () => {
+  const setup = () =>
+    newSpecPage({
+      components: [VviinnVprWidget],
+      html: `<vviinn-vpr-widget token="t" campaign-type="VPR"></vviinn-vpr-widget>`,
+    });
+  const productLoad = (productId: string) =>
+    new CustomEvent("vviinnProductLoad", {
+      detail: { productId, productRank: 0, campaignTypeId: "VPR" },
+    });
+
+  it("sends the result and product events with the usage ID of the response on screen", async () => {
+    const page = await setup();
+    respond(page.rootInstance, ["a"], "u1");
+    (trackEvent as jest.Mock).mockClear();
+
+    respond(page.rootInstance, ["b"], "u2");
+    page.root.dispatchEvent(productLoad("b"));
+
+    const [resultLoad, productLoadEvent] = trackedEvents();
+    expect(resultLoad.usageId).toBe("u2");
+    expect(productLoadEvent).toMatchObject({ product: "b", usageId: "u2" });
+  });
+
+  it("leaves the usage ID out when the response carries none", async () => {
+    const page = await setup();
+    respond(page.rootInstance, ["a"], "u1");
+    (trackEvent as jest.Mock).mockClear();
+
+    respond(page.rootInstance, ["a"]);
+    page.root.dispatchEvent(productLoad("a"));
+
+    expect(trackedEvents()).toHaveLength(2);
+    trackedEvents().forEach((event) =>
+      expect(event).not.toHaveProperty("usageId"),
+    );
+  });
 });
