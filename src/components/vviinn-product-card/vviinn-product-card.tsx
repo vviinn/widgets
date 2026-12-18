@@ -40,6 +40,7 @@ import {
 import {
   CrossSellingClickEvent,
   CrossSellingClickEventData,
+  FavoriteEventData,
   ProductCardEventData,
 } from "../../recommendation/events";
 import { CUSTOM_LABELS_DELIMITER } from "../../recommendation";
@@ -280,9 +281,9 @@ export class VviinnProductCard {
   /** User clicks on Add to Basket button */
   @Event({ bubbles: true })
   vviinnAddToBasket: EventEmitter<ProductCardEventData>;
-  /** User clicks on Favorite button */
+  /** User clicks on Favorite button. The button toggles: `action` says whether the click adds the product or removes it */
   @Event({ bubbles: true })
-  vviinnAddToFavorite: EventEmitter<ProductCardEventData>;
+  vviinnAddToFavorite: EventEmitter<FavoriteEventData>;
 
   /** @internal */
   @Event({ bubbles: true })
@@ -429,9 +430,11 @@ export class VviinnProductCard {
     });
   }
 
+  // A carousel reuses its cards for the next products, so the buttons' state goes with the old product
   @Watch("productId")
   productIdWatcher() {
     this.imageProps = this.getImageProps();
+    this.resetButtonStates();
   }
 
   @Watch("showSecondImage")
@@ -479,6 +482,7 @@ export class VviinnProductCard {
   private favoriteButtonClickHandler() {
     this.vviinnAddToFavorite.emit({
       ...this.productData,
+      action: this.favoriteButonPressed ? "remove" : "add",
     });
     this.favoriteButonPressed = !this.favoriteButonPressed;
   }
