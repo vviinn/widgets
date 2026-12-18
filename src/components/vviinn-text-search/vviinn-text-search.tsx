@@ -270,6 +270,7 @@ export class VviinnTextSearch {
       this.vviinnTextSearchStarted.emit({
         query: this.searchQuery,
         isTriggeredByVpsWidget: this.showInWidget,
+        isInitialQuery: true,
       });
       this.trackTextSearch();
     }

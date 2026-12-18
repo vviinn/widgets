@@ -14,7 +14,7 @@ jest.mock("../../searchSession/searchSession", () => ({
 }));
 
 import * as E from "fp-ts/Either";
-import { newSpecPage } from "@stencil/core/testing";
+import { newSpecPage, SpecPage } from "@stencil/core/testing";
 import { VviinnResults } from "./vviinn-results";
 import { trackEvent } from "../../store/store";
 import {
@@ -22,7 +22,10 @@ import {
   resetStore,
   useSearchStore,
 } from "../../store/search.store";
-import { productListingPageSessionClient } from "../../searchSession/searchSession";
+import {
+  productListingPageSessionClient,
+  textSearchSessionClient,
+} from "../../searchSession/searchSession";
 import type { Recommendation } from "../../interfaces";
 
 class NoopObserver {
@@ -195,5 +198,145 @@ describe("usage ID", () => {
         expect.objectContaining({ product: "a", usageId: "l1" }),
       ]),
     );
+  });
+});
+
+describe("text search event", () => {
+  const searchEvents = () =>
+    trackedEvents().filter(
+      ({ typ, action }) => typ === "widget_event" && action === "search",
+    );
+
+  const renderAt = (url: string, attributes = "") =>
+    newSpecPage({
+      components: [VviinnResults],
+      url,
+      html: `<vviinn-results token="t" results-page-url="/search" ${attributes}></vviinn-results>`,
+    });
+
+  const startSearch = (
+    page: SpecPage,
+    query: string,
+    isInitialQuery?: boolean,
+  ) =>
+    page.doc.dispatchEvent(
+      new CustomEvent("vviinnTextSearchStarted", {
+        detail: { query, isTriggeredByVpsWidget: false, isInitialQuery },
+      }),
+    );
+
+  beforeEach(() => {
+    // The response never arrives: these tests look at what is sent when a search starts
+    (textSearchSessionClient as jest.Mock).mockReturnValue(
+      () => new Promise(() => {}),
+    );
+  });
+
+  it("sends the search of a query from the results page URL", async () => {
+    await renderAt("https://shop.test/search?query=kleid");
+
+    expect(searchEvents()).toEqual([
+      expect.objectContaining({ widget: "TPS", action: "search" }),
+    ]);
+  });
+
+  it("sends the search of a query passed through text-search-query", async () => {
+    await renderAt("https://shop.test/category", `text-search-query="kleid"`);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a search for each new text-search-query", async () => {
+    const page = await renderAt(
+      "https://shop.test/category",
+      `text-search-query="kleid"`,
+    );
+
+    page.root.setAttribute("text-search-query", "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(2);
+  });
+
+  it("sends nothing on a results page without a query", async () => {
+    await renderAt("https://shop.test/search");
+
+    expect(searchEvents()).toEqual([]);
+  });
+
+  it("sends a query from the URL once when the search bar passes it on load too", async () => {
+    const page = await renderAt("https://shop.test/search?query=kleid");
+
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends the search bar's query on load once when it reached the store before the results", async () => {
+    state.textSearchQuery = "kleid";
+    await renderAt("https://shop.test/search");
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends the search bar's query on load when nothing sent it before", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a submitted search once when the page writes it back to text-search-query", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    startSearch(page, "hose");
+    page.root.setAttribute("text-search-query", "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a submitted search once when the page writes it back to text-search-query before the results hear it", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    page.root.setAttribute("text-search-query", "hose");
+    startSearch(page, "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a query set through text-search-query after load once when the search bar passes it on load too", async () => {
+    const page = await renderAt("https://shop.test/search");
+
+    page.root.setAttribute("text-search-query", "kleid");
+    await page.waitForChanges();
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends the query a new search bar passes on load after other searches", async () => {
+    const page = await renderAt("https://shop.test/search?query=kleid");
+
+    startSearch(page, "hose");
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(3);
+  });
+
+  it("sends a search the shopper submits again after the one on load", async () => {
+    (textSearchSessionClient as jest.Mock).mockReturnValueOnce(() =>
+      Promise.resolve(
+        E.right({ requestId: "r1", usageId: "u1", data: { products: [] } }),
+      ),
+    );
+    const page = await renderAt("https://shop.test/search?query=kleid");
+    await page.waitForChanges();
+
+    startSearch(page, "kleid");
+
+    expect(searchEvents()).toHaveLength(2);
   });
 });

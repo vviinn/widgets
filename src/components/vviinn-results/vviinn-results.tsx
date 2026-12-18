@@ -714,6 +714,13 @@ export class VviinnResults {
 
     setTextSearchQuery(this.storeName, detail.query);
 
+    if (detail.isInitialQuery) this.trackInitialTextSearch(detail.query);
+    else if (!this.isTextSearchLoading(detail.query)) this.trackTextSearch();
+
+    this.getTextSearchResults();
+  };
+
+  private trackTextSearch() {
     const { campaignTypeId, ...rest } = this.getBasicEventData("TPS");
     const textSearchStartedEvent: WidgetEvent = createWidgetEvent("TPS")({
       action: "search",
@@ -722,9 +729,23 @@ export class VviinnResults {
     });
 
     trackEvent(textSearchStartedEvent, this.token, this.apiPath);
+  }
 
-    this.getTextSearchResults();
-  };
+  /** The page's query can reach the results from the URL, text-search-query and the search bar, in any order. */
+  private trackInitialTextSearch(query: string) {
+    if (query === this.state.searchedTextQuery) return;
+    this.trackTextSearch();
+  }
+
+  /** A page that writes a submitted search back to text-search-query starts it before the search bar's event arrives. */
+  private isTextSearchLoading(query: string) {
+    const { searchType, searchStatus, searchedTextQuery } = this.state;
+    return (
+      searchType === "text" &&
+      searchStatus === "loading" &&
+      searchedTextQuery === query
+    );
+  }
 
   private filtersChangedHandler = async ({ detail }: ChangedFiltersEvent) => {
     const { filters, isTriggeredByVpsWidget } = detail;
@@ -870,6 +891,9 @@ export class VviinnResults {
     if (effectiveTextSearchQuery && !this.state.textSearchQuery) {
       setTextSearchQuery(this.storeName, effectiveTextSearchQuery);
     }
+    if (!this.showInWidget && this.state.textSearchQuery) {
+      this.trackInitialTextSearch(this.state.textSearchQuery);
+    }
     !this.showInWidget && this.getTextSearchResults();
   }
 
@@ -883,7 +907,10 @@ export class VviinnResults {
   @Watch("textSearchQuery")
   watchTextSearchQuery(newQuery: string) {
     if (this.showInWidget) return;
+    // A page that writes a submitted search back to the prop repeats a search already sent
+    const isNewSearch = newQuery && newQuery !== this.state.searchedTextQuery;
     setTextSearchQuery(this.storeName, newQuery);
+    isNewSearch && this.trackTextSearch();
     this.getTextSearchResults();
   }
 
