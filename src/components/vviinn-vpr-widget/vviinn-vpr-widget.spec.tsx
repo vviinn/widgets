@@ -10,6 +10,7 @@ jest.mock("../../store/store", () => ({
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnVprWidget } from "./vviinn-vpr-widget";
 import { trackEvent } from "../../store/store";
+import type { FavoriteEventData } from "../../recommendation/events";
 
 type WithResponse = {
   handleRecommendationsSuccess: (response: unknown) => void;
@@ -24,6 +25,12 @@ const respond = (widget: unknown, productIds: string[], usageId?: string) =>
 
 const trackedEvents = () =>
   (trackEvent as jest.Mock).mock.calls.map(([event]) => event);
+
+const setup = () =>
+  newSpecPage({
+    components: [VviinnVprWidget],
+    html: `<vviinn-vpr-widget token="t" campaign-type="VPR"></vviinn-vpr-widget>`,
+  });
 
 it("reports the recommendations loaded once per response", async () => {
   const page = await newSpecPage({
@@ -43,11 +50,6 @@ it("reports the recommendations loaded once per response", async () => {
 });
 
 describe("usage ID", () => {
-  const setup = () =>
-    newSpecPage({
-      components: [VviinnVprWidget],
-      html: `<vviinn-vpr-widget token="t" campaign-type="VPR"></vviinn-vpr-widget>`,
-    });
   const productLoad = (productId: string) =>
     new CustomEvent("vviinnProductLoad", {
       detail: { productId, productRank: 0, campaignTypeId: "VPR" },
@@ -79,4 +81,21 @@ describe("usage ID", () => {
       expect(event).not.toHaveProperty("usageId"),
     );
   });
+});
+
+it("sends a favourite to tracking when it is added, not when it is removed", async () => {
+  const page = await setup();
+  (trackEvent as jest.Mock).mockClear();
+  const favourite = (action: FavoriteEventData["action"]) =>
+    new CustomEvent("vviinnAddToFavorite", {
+      detail: { productId: "a", productRank: 0, campaignTypeId: "VPR", action },
+    });
+
+  page.root.dispatchEvent(favourite("add"));
+  page.root.dispatchEvent(favourite("remove"));
+
+  expect(trackedEvents()).toEqual([
+    expect.objectContaining({ typ: "add_to_wishlist_event", product: "a" }),
+  ]);
+  expect(trackedEvents()[0]).not.toHaveProperty("action");
 });
