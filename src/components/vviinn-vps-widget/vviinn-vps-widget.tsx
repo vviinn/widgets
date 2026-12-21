@@ -486,7 +486,11 @@ export class VviinnVpsWidget {
   }
 
   private getBasicEventData = (isTextSearch?: boolean): BasicEventData => {
-    const activeCampaign = this.isTextSearch() || isTextSearch ? "TPS" : "VPS";
+    // Without its own results the widget shares the page's store, whose search type is the page's
+    const activeCampaign =
+      (this.showInWidget && this.isTextSearch()) || isTextSearch
+        ? "TPS"
+        : "VPS";
     return {
       campaignTypeId: activeCampaign,
       campaignTypeName: campaignTypeNames[activeCampaign],
@@ -596,6 +600,7 @@ export class VviinnVpsWidget {
     this.el.classList.add("bordered");
   };
 
+  // Load, open and close belong to the widget, not to the search inside it, so they pair up as VPS
   private trackWidgetEvent(action: WidgetAction) {
     const { campaignTypeId, ...rest } = this.getBasicEventData();
 
@@ -603,6 +608,7 @@ export class VviinnVpsWidget {
       action,
       session_id: this.uiSessionId,
       ...rest,
+      campaignTypeName: campaignTypeNames.VPS,
     };
     const widgetEvent: WidgetEvent = createWidgetEvent("VPS")(eventBody);
     trackEvent(widgetEvent, this.token, this.apiPath);

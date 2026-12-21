@@ -85,6 +85,12 @@ export type ProductCardEventData = {
   [K in keyof CommonEventData]: CommonEventData[K];
 };
 
+export type FavoriteEventData = ProductCardEventData & {
+  action: "add" | "remove";
+};
+
+export type FavoriteEvent = CustomEvent<FavoriteEventData>;
+
 export type CrossSellingClickEventData = {
   productData: ProductCardEventData;
   animationInterval: number;
