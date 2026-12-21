@@ -1217,6 +1217,11 @@ export class VviinnResults {
     ));
   }
 
+  /** A first page or an upload's hi-res pass is loading: until it answers, the next request has no search to continue. */
+  private isReplacingResults() {
+    return this.state.searchStatus !== "success" || this.state.hiResPending;
+  }
+
   private shouldShowSorting(resultsLength: number) {
     return (
       this.sortingShow &&
@@ -1278,6 +1283,7 @@ export class VviinnResults {
             <div class="sorting-row" part="sorting-row">
               <vviinn-sorting
                 sorting={this.state.sorting}
+                disabled={this.isReplacingResults()}
                 exportparts={sortingParts}
                 onVviinnSortingChange={this.sortingChangeHandler}
               />

@@ -72,12 +72,10 @@
   padding: 0;
 }
 
-/* Above the cards' layers (up to 99), so the open options cover them */
+/* First in the grid, on a row of its own */
 .sorting-row {
   grid-column: 1 / -1;
   justify-self: stretch;
-  position: relative;
-  z-index: 100;
   display: flex;
   margin-bottom: calc(
     var(--spacing-200) -

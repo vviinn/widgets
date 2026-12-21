@@ -6,6 +6,7 @@ import {
   Host,
   Prop,
   State,
+  Watch,
   h,
 } from "@stencil/core";
 import i18next from "i18next";
@@ -26,6 +27,8 @@ export class VviinnSorting {
 
   /** The order on screen; null is relevance. */
   @Prop() sorting: Sorting | null = null;
+  /** Ignores picks while the results on screen are about to be replaced. */
+  @Prop() disabled: boolean = false;
 
   @State() open = false;
 
@@ -44,7 +47,13 @@ export class VviinnSorting {
     );
   }
 
+  @Watch("disabled")
+  watchDisabled(disabled: boolean) {
+    if (disabled) this.close(false);
+  }
+
   private toggle = () => {
+    if (this.disabled) return;
     if (this.open) {
       this.close(false);
       return;
@@ -66,6 +75,7 @@ export class VviinnSorting {
   }
 
   private pick = (sorting: Sorting | null) => {
+    if (this.disabled) return;
     this.close(true);
     this.vviinnSortingChange.emit(sorting);
   };
@@ -74,8 +84,12 @@ export class VviinnSorting {
     if (!event.composedPath().includes(this.el)) this.close(false);
   };
 
+  /** Escape closes only the list: the widget's modal listens on the document, and its native dialog closes on the key's default action. */
   private handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") this.close(true);
+    if (event.key !== "Escape" || !this.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.close(true);
   };
 
   disconnectedCallback() {
@@ -87,7 +101,7 @@ export class VviinnSorting {
     const activeLabel = active && i18next.t(`sorting.${active.labelKey}`);
 
     return (
-      <Host onKeyDown={this.handleKeyDown}>
+      <Host class={{ open: this.open }} onKeyDown={this.handleKeyDown}>
         <div class={{ chip: true, active: !!active }} part="sorting-chip">
           <button
             type="button"
@@ -95,6 +109,7 @@ export class VviinnSorting {
             ref={(el) => (this.toggleButton = el)}
             aria-haspopup="true"
             aria-expanded={this.open ? "true" : "false"}
+            aria-disabled={this.disabled ? "true" : undefined}
             aria-label={
               activeLabel
                 ? i18next.t("a11y.sortResultsActive", { label: activeLabel })
@@ -114,6 +129,7 @@ export class VviinnSorting {
               type="button"
               class="clear"
               aria-label={i18next.t("a11y.resetSorting")}
+              aria-disabled={this.disabled ? "true" : undefined}
               onClick={() => this.pick(null)}
             >
               <FilterIconClose />

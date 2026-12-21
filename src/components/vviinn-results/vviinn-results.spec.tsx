@@ -16,6 +16,7 @@ jest.mock("../../searchSession/searchSession", () => ({
 import * as E from "fp-ts/Either";
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnResults } from "./vviinn-results";
+import { VviinnSorting } from "../vviinn-sorting/vviinn-sorting";
 import { trackEvent } from "../../store/store";
 import {
   resetResultEvents,
@@ -59,7 +60,7 @@ const state = useSearchStore(false).state;
 
 const render = (attributes = "") =>
   newSpecPage({
-    components: [VviinnResults],
+    components: [VviinnResults, VviinnSorting],
     html: `<vviinn-results token="t" ${attributes}></vviinn-results>`,
   });
 
@@ -318,6 +319,27 @@ describe("sorting", () => {
     expect(state.sorting).toBeNull();
     expect(bodies[0]).toMatchObject({ query: "lamp" });
     expect(bodies[0]).not.toHaveProperty("sorting");
+  });
+
+  it("ignores picks while a first page loads, and takes them again once it answers", async () => {
+    const page = await renderTextResults();
+
+    state.searchStatus = "loading";
+    await page.waitForChanges();
+    expect(sortingControl(page).disabled).toBe(true);
+
+    state.searchStatus = "success";
+    await page.waitForChanges();
+    expect(sortingControl(page).disabled).toBe(false);
+  });
+
+  it("ignores picks while the upload's hi-res search is pending", async () => {
+    const page = await renderTextResults();
+
+    state.hiResPending = true;
+    await page.waitForChanges();
+
+    expect(sortingControl(page).disabled).toBe(true);
   });
 
   it("hides the control while there are no results to sort", async () => {

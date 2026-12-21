@@ -4,7 +4,7 @@ import { VviinnSorting } from "./vviinn-sorting";
 import { initializeLocale } from "../../locale";
 import type { Sorting } from "../../interfaces";
 
-const render = async (sorting: Sorting | null = null) => {
+const render = async (sorting: Sorting | null = null, disabled = false) => {
   await initializeLocale("en");
   const picked = jest.fn();
   const page = await newSpecPage({
@@ -12,6 +12,7 @@ const render = async (sorting: Sorting | null = null) => {
     template: () => (
       <vviinn-sorting
         sorting={sorting}
+        disabled={disabled}
         onVviinnSortingChange={(event: CustomEvent) => picked(event.detail)}
       />
     ),
@@ -75,11 +76,57 @@ describe("vviinn-sorting", () => {
     expect(shadow.querySelector(".clear")).toBeNull();
   });
 
-  it("closes the list on Escape", async () => {
+  const escape = () =>
+    new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+  it("closes only the list on Escape, keeping it from a modal around", async () => {
+    const { page, options, openList } = await render();
+    const modal = jest.fn();
+    page.doc.addEventListener("keydown", modal);
+    await openList();
+
+    const event = escape();
+    page.root.dispatchEvent(event);
+    await page.waitForChanges();
+
+    expect(options()).toHaveLength(0);
+    expect(modal).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("lets Escape through while the list is closed", async () => {
+    const { page } = await render();
+    const modal = jest.fn();
+    page.doc.addEventListener("keydown", modal);
+
+    page.root.dispatchEvent(escape());
+
+    expect(modal).toHaveBeenCalled();
+  });
+
+  it("neither opens nor clears while disabled", async () => {
+    const { shadow, options, openList, picked } = await render(
+      { attribute: "price", order: "asc" },
+      true,
+    );
+
+    await openList();
+    shadow.querySelector<HTMLButtonElement>(".clear").click();
+
+    expect(options()).toHaveLength(0);
+    expect(picked).not.toHaveBeenCalled();
+  });
+
+  it("closes the list once disabled", async () => {
     const { page, options, openList } = await render();
     await openList();
 
-    page.root.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    page.root.disabled = true;
     await page.waitForChanges();
 
     expect(options()).toHaveLength(0);

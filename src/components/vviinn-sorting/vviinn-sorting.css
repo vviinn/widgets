@@ -6,6 +6,11 @@
   font-family: var(--font-family, var(--font-family-base));
 }
 
+/* Only while open: above the cards' layers (up to 99), and below sticky headers otherwise */
+:host(.open) {
+  z-index: 100;
+}
+
 button {
   margin: 0;
   border: none;
@@ -13,6 +18,11 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+
+/* No disabled look: the chip would flash on every pick, while the results reload */
+button[aria-disabled="true"] {
+  cursor: default;
 }
 
 .chip {
