@@ -715,6 +715,7 @@ export class VviinnResults {
     setTextSearchQuery(this.storeName, detail.query);
 
     if (detail.isInitialQuery) this.trackInitialTextSearch(detail.query);
+    // Submitting the query that is still loading repeats the same search
     else if (!this.isTextSearchLoading(detail.query)) this.trackTextSearch();
 
     this.getTextSearchResults();
@@ -731,7 +732,10 @@ export class VviinnResults {
     trackEvent(textSearchStartedEvent, this.token, this.apiPath);
   }
 
-  /** The page's query can reach the results from the URL, text-search-query and the search bar, in any order. */
+  /**
+   * The page's query can reach the results from the URL, text-search-query and the search bar, in any order.
+   * The last searched query counts once, also when a single-page app shows it again on another route.
+   */
   private trackInitialTextSearch(query: string) {
     if (query === this.state.searchedTextQuery) return;
     this.trackTextSearch();
@@ -907,7 +911,8 @@ export class VviinnResults {
   @Watch("textSearchQuery")
   watchTextSearchQuery(newQuery: string) {
     if (this.showInWidget) return;
-    // A page that writes a submitted search back to the prop repeats a search already sent
+    // A page that writes a submitted search back to the prop repeats a search already sent.
+    // Clearing the prop runs no search, so the same query set again repeats the last one too
     const isNewSearch = newQuery && newQuery !== this.state.searchedTextQuery;
     setTextSearchQuery(this.storeName, newQuery);
     isNewSearch && this.trackTextSearch();
