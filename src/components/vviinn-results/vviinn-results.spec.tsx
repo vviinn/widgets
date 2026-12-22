@@ -28,6 +28,7 @@ import {
   textSearchSessionClient,
 } from "../../searchSession/searchSession";
 import type { Recommendation, Sorting } from "../../interfaces";
+import type { FavoriteEventData } from "../../recommendation/events";
 
 class NoopObserver {
   observe() {}
@@ -380,4 +381,21 @@ describe("results toolbar", () => {
     expect(bodies[0]).toMatchObject({ query: "lamp" });
     expect(bodies[0]).not.toHaveProperty("sorting");
   });
+});
+
+it("sends a favourite to tracking when it is added, not when it is removed", async () => {
+  const page = await render();
+  Object.assign(state, { searchType: "text", results: products("a") });
+  const favourite = (action: FavoriteEventData["action"]) =>
+    new CustomEvent("vviinnAddToFavorite", {
+      detail: { productId: "a", productRank: 0, campaignTypeId: "TPS", action },
+    });
+
+  page.root.dispatchEvent(favourite("add"));
+  page.root.dispatchEvent(favourite("remove"));
+
+  expect(trackedEvents()).toEqual([
+    expect.objectContaining({ typ: "add_to_wishlist_event", product: "a" }),
+  ]);
+  expect(trackedEvents()[0]).not.toHaveProperty("action");
 });
