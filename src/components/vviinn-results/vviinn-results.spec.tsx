@@ -16,6 +16,7 @@ jest.mock("../../searchSession/searchSession", () => ({
 import * as E from "fp-ts/Either";
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnResults } from "./vviinn-results";
+import { VviinnSelectedFilters } from "../vviinn-filters/vviinn-selected-filters";
 import { trackEvent } from "../../store/store";
 import {
   resetResultEvents,
@@ -262,12 +263,50 @@ describe("results toolbar", () => {
     expect(!!row.querySelector("vviinn-selected-filters")).toBe(selected);
   });
 
-  it("hides the row while there are no results", async () => {
-    const page = await renderTextResults("sorting-show selected-filters-show");
+  it("hides a row of the sorting alone while there are no results", async () => {
+    const page = await renderTextResults("sorting-show");
     Object.assign(state, { searchStatus: "error", results: [] });
     await page.waitForChanges();
 
     expect(toolbar(page)).toBeNull();
+  });
+
+  it("keeps the selected filters while there are no results, so a filter that left nothing can be removed", async () => {
+    const page = await renderTextResults("sorting-show selected-filters-show");
+    Object.assign(state, { searchStatus: "success", results: [] });
+    await page.waitForChanges();
+
+    expect(
+      toolbar(page).querySelector("vviinn-selected-filters"),
+    ).not.toBeNull();
+  });
+
+  it("shows the query chip of the first search", async () => {
+    const page = await newSpecPage({
+      components: [VviinnResults, VviinnSelectedFilters],
+      html: `<vviinn-results token="t" selected-filters-show></vviinn-results>`,
+    });
+    document.dispatchEvent(
+      new CustomEvent("vviinnFilterTriggered", {
+        detail: {
+          kind: "sofa",
+          action: "select",
+          customTrigger: "TPS",
+          isTriggeredByVpsWidget: false,
+        },
+      }),
+    );
+    Object.assign(state, {
+      searchType: "text",
+      searchStatus: "success",
+      results: products("a"),
+    });
+    await page.waitForChanges();
+
+    const chips = toolbar(page)
+      .querySelector("vviinn-selected-filters")
+      .shadowRoot.querySelectorAll("li:not(.hidden)");
+    expect(Array.from(chips, (chip) => chip.textContent)).toContain("sofa");
   });
 
   it("loads the first page of the search on screen in the order picked", async () => {

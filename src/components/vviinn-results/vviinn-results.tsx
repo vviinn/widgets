@@ -1237,12 +1237,38 @@ export class VviinnResults {
     ));
   }
 
+  /** Outside the widget the selected filters stay mounted with no results, so they catch the first query's chip and a filter that leaves nothing can still be removed. */
   private shouldShowToolbar(resultsLength: number) {
+    if (
+      !(this.sortingShow || this.selectedFiltersShow) ||
+      this.useInnerState ||
+      this.showAspectRatioError
+    )
+      return false;
     return (
-      (this.sortingShow || this.selectedFiltersShow) &&
-      !this.useInnerState &&
-      !this.showAspectRatioError &&
-      resultsLength > 0
+      resultsLength > 0 || (!this.showInWidget && this.selectedFiltersShow)
+    );
+  }
+
+  private renderToolbar() {
+    return (
+      <div class="results-toolbar" part={resultsToolbarPart}>
+        {this.sortingShow && (
+          <vviinn-sorting
+            locale={this.locale}
+            showInWidget={this.showInWidget}
+            exportparts={sortingParts}
+          />
+        )}
+        {this.selectedFiltersShow && (
+          <vviinn-selected-filters
+            locale={this.locale}
+            currencySign={this.currencySign}
+            showInWidget={this.showInWidget}
+            exportparts={selectedFiltersParts}
+          />
+        )}
+      </div>
     );
   }
 
@@ -1259,6 +1285,7 @@ export class VviinnResults {
 
   render() {
     const resultsLength = this.getResults().length;
+    const showToolbar = this.shouldShowToolbar(resultsLength);
     // An open discovery panel can sit past the last card, at the end of its row
     const showMoreOrder =
       Math.max(resultsLength, this.oneClickDiscoveryAppendIndex ?? 0) + 1;
@@ -1272,6 +1299,8 @@ export class VviinnResults {
         exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${resultsToolbarPart}, ${sortingParts}, ${selectedFiltersParts}`}
       >
         {renderExternalCSS(this.cssUrl)}
+
+        {!this.showInWidget && showToolbar && this.renderToolbar()}
 
         <div class="nothing-found">
           {this.getCurrentErrorType() && (
@@ -1293,25 +1322,7 @@ export class VviinnResults {
           id="vviinn-results-products"
           aria-busy={this.showNextPageSkeletons ? "true" : undefined}
         >
-          {this.shouldShowToolbar(resultsLength) && (
-            <div class="results-toolbar" part={resultsToolbarPart}>
-              {this.sortingShow && (
-                <vviinn-sorting
-                  locale={this.locale}
-                  showInWidget={this.showInWidget}
-                  exportparts={sortingParts}
-                />
-              )}
-              {this.selectedFiltersShow && (
-                <vviinn-selected-filters
-                  locale={this.locale}
-                  currencySign={this.currencySign}
-                  showInWidget={this.showInWidget}
-                  exportparts={selectedFiltersParts}
-                />
-              )}
-            </div>
-          )}
+          {this.showInWidget && showToolbar && this.renderToolbar()}
           {resultsLength > 0 && this.renderResults()}
           <div
             id="one-click-discovery-append"

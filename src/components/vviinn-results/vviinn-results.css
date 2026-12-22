@@ -72,14 +72,18 @@
   padding: 0;
 }
 
-/* First in the grid, on a row of its own */
 .results-toolbar {
-  grid-column: 1 / -1;
-  justify-self: stretch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-150);
+  margin-bottom: var(--spacing-200);
+}
+
+/* The widget's grid is positioned absolutely, so the row is its first item, on a row of its own */
+:host(.show-in-widget) .results-toolbar {
+  grid-column: 1 / -1;
+  justify-self: stretch;
   margin-bottom: calc(
     var(--spacing-200) -
       var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
