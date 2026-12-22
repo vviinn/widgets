@@ -91,6 +91,7 @@ import {
   contentCardParts,
   sortingParts,
   resultsToolbarPart,
+  selectedFiltersParts,
 } from "../../cssParts";
 import {
   findSlotElements,
@@ -183,11 +184,18 @@ export type ReplaceSlotsContentInParent = (
  * @part content-card-image-picture - Content card's image picture element.
  *
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
- * @part results-toolbar - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
+ * @part results-toolbar - Row above the results that holds the sorting and the selected filters. Rendered only if `sorting-show` or `selected-filters-show` is set.
  * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
  * @part sorting-chip-label - Name of the picked sorting option inside the chip.
  * @part sorting-options - List of the sorting options.
  * @part sorting-option - Button of a sorting option.
+ * @part selected-filters-list - List of selected filters.
+ * @part filters-sub-row - Row of the sub filters.
+ * @part filters-option-button - Button of the sub filter.
+ * @part filters-option-image - Image of the sub filter.
+ * @part filters-option-color-dot - Color Dot of the sub filter.
+ * @part filters-option-text - Text of the sub filter.
+ * @part filters-option-icon-wrapper - Icon Wrapper of the sub filter.
  *
  * @slot vviinn-results-vpr-icon - One-Click Discovery icon, hidden when `one-click-discovery-mode` is `unset`.
  * @slot vviinn-show-more-button-text - Text of the button that loads the next results. Rendered only if `load-more` is `button`.
@@ -285,6 +293,11 @@ export class VviinnResults {
    * @since 2.232.0
    */
   @Prop() sortingShow: boolean = false;
+  /**
+   * Show the selected filters in the row above the results, next to the sorting chip.
+   * @since 2.232.0
+   */
+  @Prop() selectedFiltersShow: boolean = false;
 
   /** One-Click Discovery Mode */
   @Prop() oneClickDiscoveryMode?: OneClickDiscoveryMode = "append-grid";
@@ -1226,7 +1239,7 @@ export class VviinnResults {
 
   private shouldShowToolbar(resultsLength: number) {
     return (
-      this.sortingShow &&
+      (this.sortingShow || this.selectedFiltersShow) &&
       !this.useInnerState &&
       !this.showAspectRatioError &&
       resultsLength > 0
@@ -1256,7 +1269,7 @@ export class VviinnResults {
           "show-in-widget": this.showInWidget,
           "matching-discovery": this.oneClickDiscoveryMode === "append-slider",
         }}
-        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${resultsToolbarPart}, ${sortingParts}`}
+        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${resultsToolbarPart}, ${sortingParts}, ${selectedFiltersParts}`}
       >
         {renderExternalCSS(this.cssUrl)}
 
@@ -1282,11 +1295,21 @@ export class VviinnResults {
         >
           {this.shouldShowToolbar(resultsLength) && (
             <div class="results-toolbar" part={resultsToolbarPart}>
-              <vviinn-sorting
-                locale={this.locale}
-                showInWidget={this.showInWidget}
-                exportparts={sortingParts}
-              />
+              {this.sortingShow && (
+                <vviinn-sorting
+                  locale={this.locale}
+                  showInWidget={this.showInWidget}
+                  exportparts={sortingParts}
+                />
+              )}
+              {this.selectedFiltersShow && (
+                <vviinn-selected-filters
+                  locale={this.locale}
+                  currencySign={this.currencySign}
+                  showInWidget={this.showInWidget}
+                  exportparts={selectedFiltersParts}
+                />
+              )}
             </div>
           )}
           {resultsLength > 0 && this.renderResults()}

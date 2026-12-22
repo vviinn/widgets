@@ -247,15 +247,23 @@ describe("results toolbar", () => {
     await flush();
   };
 
-  it("shows the sorting only when sorting-show is set", async () => {
+  it("renders no row without sorting-show or selected-filters-show", async () => {
     expect(toolbar(await renderTextResults(""))).toBeNull();
-    const row = toolbar(await renderTextResults());
+  });
 
-    expect(row.querySelector("vviinn-sorting")).not.toBeNull();
+  it.each([
+    ["sorting-show", true, false],
+    ["selected-filters-show", false, true],
+    ["sorting-show selected-filters-show", true, true],
+  ])("with %s, puts in one row", async (attributes, sorting, selected) => {
+    const row = toolbar(await renderTextResults(attributes));
+
+    expect(!!row.querySelector("vviinn-sorting")).toBe(sorting);
+    expect(!!row.querySelector("vviinn-selected-filters")).toBe(selected);
   });
 
   it("hides the row while there are no results", async () => {
-    const page = await renderTextResults();
+    const page = await renderTextResults("sorting-show selected-filters-show");
     Object.assign(state, { searchStatus: "error", results: [] });
     await page.waitForChanges();
 

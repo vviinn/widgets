@@ -44,7 +44,11 @@ export const ResultsTemplate = (args) => {
   <div class="search-page-wrapper-result">
     <div class="search-page-wrapper-result-filters">
       <vviinn-extended-filters locale="${args.locale}"></vviinn-extended-filters>
-      <vviinn-selected-filters locale="${args.locale}"></vviinn-selected-filters>
+      ${
+        args.selectedFiltersShow
+          ? ""
+          : `<vviinn-selected-filters locale="${args.locale}"></vviinn-selected-filters>`
+      }
     </div>
 
     <vviinn-results
@@ -67,6 +71,7 @@ export const ResultsTemplate = (args) => {
     add-price-container="${addPriceContainer}"
     load-more="${loadMore}"
     sorting-show="${args.sortingShow}"
+    selected-filters-show="${args.selectedFiltersShow}"
     favorite-show="${args.favoriteShow}"
     one-click-discovery-campaigns="${oneClickDiscoveryCampaigns}"
     campaign-id-text-search="${campaignIdTextSearch}"

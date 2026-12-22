@@ -53,6 +53,7 @@ const initArgs = {
   addPriceContainer: false,
   loadMore: "button",
   sortingShow: true,
+  selectedFiltersShow: true,
   favoriteShow: true,
   cssUrl: "",
   resultsPageUrl: "",
