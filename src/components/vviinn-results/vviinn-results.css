@@ -84,10 +84,21 @@
 :host(.show-in-widget) .results-toolbar {
   grid-column: 1 / -1;
   justify-self: stretch;
+  /* The chips scroll sideways in one row, the sorting chip with them */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Room for the chips' focus outline, which the scrolling row would clip */
+  padding: var(--spacing-50);
+  margin: calc(-1 * var(--spacing-50));
   margin-bottom: calc(
-    var(--spacing-200) -
+    var(--spacing-200) - var(--spacing-50) -
       var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
   );
+}
+
+:host(.show-in-widget) .results-toolbar::-webkit-scrollbar {
+  display: none;
 }
 
 .hidden {

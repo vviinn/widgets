@@ -76,7 +76,7 @@ import { initializeLocale } from "../../locale";
  * @part start-camera_button - Start Camera Button.
  * @part products - Products container.
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
- * @part results-toolbar - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
+ * @part results-toolbar - Row above the results that holds the sorting chip, and on a phone the selected filters. Rendered only if `sorting-show` is set.
  * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
  * @part sorting-chip-label - Name of the picked sorting option inside the chip.
  * @part sorting-options - List of the sorting options.

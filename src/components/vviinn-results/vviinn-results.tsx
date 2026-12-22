@@ -1264,6 +1264,7 @@ export class VviinnResults {
         )}
         {this.selectedFiltersShow && (
           <vviinn-selected-filters
+            class={{ "in-scrolling-row": this.showInWidget }}
             locale={this.locale}
             currencySign={this.currencySign}
             showInWidget={this.showInWidget}

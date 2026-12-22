@@ -1,4 +1,4 @@
-import { newSpecPage } from "@stencil/core/testing";
+import { newSpecPage, SpecPage } from "@stencil/core/testing";
 import { VviinnSorting } from "./vviinn-sorting";
 import { resetStore, useSearchStore } from "../../store/search.store";
 import type { Recommendation } from "../../interfaces";
@@ -35,6 +35,8 @@ beforeEach(() => {
   resetStore("components", "all");
   resetStore("widget", "all");
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 describe("vviinn-sorting", () => {
   it("lists the orders once the chip is clicked", async () => {
@@ -178,5 +180,49 @@ describe("vviinn-sorting", () => {
     await page.waitForChanges();
 
     expect(options()).toHaveLength(0);
+  });
+
+  it.each([
+    ["a parent scrolls", (page: SpecPage) => page.body, "scroll"],
+    ["the page scrolls", (page: SpecPage) => page.win, "scroll"],
+    ["the window resizes", (page: SpecPage) => page.win, "resize"],
+  ])(
+    "closes the list once %s, which would leave it away from the chip",
+    async (_, target, type) => {
+      const { page, options, openList } = await render();
+      await openList();
+
+      target(page).dispatchEvent(new Event(type));
+      await page.waitForChanges();
+
+      expect(options()).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ["under the chip", 100, "100px"],
+    [
+      "to the left, from the chip's right edge, near the right of the screen",
+      900,
+      "780px",
+    ],
+  ])("opens the list %s", async (_, chipLeft, listLeft) => {
+    const { page, openList } = await render();
+    Object.defineProperty(page.doc.documentElement, "clientWidth", {
+      value: 1000,
+      configurable: true,
+    });
+    const chip = page.root.shadowRoot.querySelector(".chip");
+    const rect = (left: number, width: number) =>
+      ({ left, right: left + width, top: 0, bottom: 36, width }) as DOMRect;
+    jest
+      .spyOn(Object.getPrototypeOf(chip), "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        return this === chip ? rect(chipLeft, 40) : rect(0, 160);
+      });
+    await openList();
+
+    const list = page.root.shadowRoot.querySelector<HTMLElement>(".options");
+    expect(list.style.left).toBe(listLeft);
   });
 });

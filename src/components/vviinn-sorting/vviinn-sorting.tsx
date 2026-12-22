@@ -11,7 +11,7 @@ import {
 import i18next from "i18next";
 import type { Sorting } from "../../interfaces";
 import { FilterIconClose, SortIcon } from "../vviinn-icons";
-import { addEventListenersWithSignal } from "../../dom";
+import { addEventListenersWithSignal, getFlatTreeAncestors } from "../../dom";
 import { isSameSorting } from "../../store/helpers/isSameSorting";
 import { isSearchSettled } from "../../store/helpers/isSearchSettled";
 import { SearchStore, useSearchStore } from "../../store/search.store";
@@ -53,8 +53,10 @@ export class VviinnSorting {
   private state?: SearchStore;
   private disposeStoreListener?: () => void;
   private toggleButton?: HTMLButtonElement;
-  /** Listens for clicks outside only while the list is open. */
-  private outsideClickController?: AbortController;
+  private chip?: HTMLDivElement;
+  private optionsList?: HTMLUListElement;
+  /** Listens for clicks outside, scrolls and resizes only while the list is open. */
+  private openListController?: AbortController;
 
   /** Relevance has no sorting, so it is never the active option: the chip stays plain. */
   private get activeOption(): SortingOption | undefined {
@@ -74,17 +76,31 @@ export class VviinnSorting {
       return;
     }
     this.open = true;
-    this.outsideClickController = new AbortController();
+    this.openListController = new AbortController();
+    const { signal } = this.openListController;
     addEventListenersWithSignal(
       document,
       [["click", this.handleDocumentClick]],
-      this.outsideClickController.signal,
+      signal,
+    );
+    // The fixed list would stay put while the chip moves; scroll events don't bubble, so each ancestor is watched
+    const closeList = () => this.close(false);
+    getFlatTreeAncestors(this.el).forEach((ancestor) =>
+      addEventListenersWithSignal(ancestor, [["scroll", closeList]], signal),
+    );
+    addEventListenersWithSignal(
+      window,
+      [
+        ["scroll", closeList],
+        ["resize", closeList],
+      ],
+      signal,
     );
   };
 
   /** Focus returns to the chip: the option or the clear button it was on goes away. */
   private close(returnFocus: boolean) {
-    this.outsideClickController?.abort();
+    this.openListController?.abort();
     this.open = false;
     if (returnFocus) this.toggleButton?.focus();
   }
@@ -126,6 +142,29 @@ export class VviinnSorting {
     await initializeLocale(this.locale);
   }
 
+  componentDidRender() {
+    this.placeOptions();
+  }
+
+  /**
+   * Puts the fixed list under the chip, so a scrolling parent such as a row of chips doesn't clip it.
+   * Measured, not computed: an ancestor with a transform, like the widget's slides, moves where a fixed element lands.
+   * It opens to the left of a chip too close to the right edge of the screen for it.
+   */
+  private placeOptions() {
+    const list = this.optionsList;
+    if (!list) return;
+    list.style.top = list.style.left = "0px";
+    const origin = list.getBoundingClientRect();
+    const chip = this.chip.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(list).marginTop) || 0;
+    const fitsRight =
+      chip.left + origin.width <= document.documentElement.clientWidth;
+    const left = fitsRight ? chip.left : chip.right - origin.width;
+    list.style.top = `${chip.bottom - origin.top + gap}px`;
+    list.style.left = `${left - origin.left}px`;
+  }
+
   disconnectedCallback() {
     this.close(false);
     this.disposeStoreListener?.();
@@ -138,8 +177,12 @@ export class VviinnSorting {
     const activeLabel = active && i18next.t(`sorting.${active.labelKey}`);
 
     return (
-      <Host class={{ open: this.open }} onKeyDown={this.handleKeyDown}>
-        <div class={{ chip: true, active: !!active }} part="sorting-chip">
+      <Host onKeyDown={this.handleKeyDown}>
+        <div
+          class={{ chip: true, active: !!active }}
+          part="sorting-chip"
+          ref={(el) => (this.chip = el)}
+        >
           <button
             type="button"
             class="toggle"
@@ -175,7 +218,11 @@ export class VviinnSorting {
         </div>
 
         {this.open && (
-          <ul class="options" part="sorting-options">
+          <ul
+            class="options"
+            part="sorting-options"
+            ref={(el) => (this.optionsList = el)}
+          >
             {SORTING_OPTIONS.map(({ labelKey, sorting }) => (
               <li key={labelKey}>
                 <button

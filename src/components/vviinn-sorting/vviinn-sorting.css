@@ -4,16 +4,10 @@
   /**
    * @prop --font-family: The font family of the sorting chip and its options.
    */
-  position: relative;
   display: inline-block;
   /* Its own width even in a parent that stretches its children, so a click beside the chip is outside */
   width: fit-content;
   font-family: var(--font-family, var(--font-family-base));
-}
-
-/* Only while open: above the cards' layers (up to 99), and below sticky headers otherwise */
-:host(.open) {
-  z-index: 100;
 }
 
 button {
@@ -80,14 +74,13 @@ button[aria-disabled="true"] {
   letter-spacing: var(--letter-spacing-body);
 }
 
+/* Placed under the chip by the component; above the cards' layers (up to 99) */
 .options {
-  position: absolute;
-  top: calc(100% + var(--spacing-100));
-  left: 0;
-  z-index: 2;
+  position: fixed;
+  z-index: 100;
   display: flex;
   flex-direction: column;
-  margin: 0;
+  margin: var(--spacing-100) 0 0;
   padding: var(--spacing-100);
   list-style: none;
   border: 1px solid var(--color-border-02);

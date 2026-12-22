@@ -119,7 +119,7 @@ const CAMERA_START_DELAY = 500;
  * @part start-camera_button - Start Camera Button.
  * @part products - Products container.
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
- * @part results-toolbar - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
+ * @part results-toolbar - Row above the results that holds the sorting chip, and on a phone the selected filters. Rendered only if `sorting-show` is set.
  * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
  * @part sorting-chip-label - Name of the picked sorting option inside the chip.
  * @part sorting-options - List of the sorting options.
@@ -267,6 +267,8 @@ export class VviinnVpsWidget {
   @Prop() parentSlots?: HTMLSlotElement[] = [];
 
   @State() slidePosition: number = 0;
+  /** Matches the phone layout of the widget's CSS (max-width: 768px). */
+  @State() isPhoneLayout = false;
   @State() uploadSource: UploadSource | null = null;
   @State() stream: MediaStream | null = null;
   @State() products: Recommendation[] = [];
@@ -601,6 +603,24 @@ export class VviinnVpsWidget {
       [["vviinnCropperAspectRatioError", this.handleAspectRatioError]],
       signal,
     );
+
+    const phoneLayout = window.matchMedia("(max-width: 768px)");
+    this.isPhoneLayout = phoneLayout.matches;
+    addEventListenersWithSignal(
+      phoneLayout,
+      [
+        [
+          "change",
+          ({ matches }: MediaQueryListEvent) => (this.isPhoneLayout = matches),
+        ],
+      ],
+      signal,
+    );
+  }
+
+  /** On a phone the selected filters join the sorting chip above the results, which keeps the page to fewer rows. */
+  private get selectedFiltersBesideSorting() {
+    return this.sortingShow && this.isPhoneLayout;
   }
 
   disconnectedCallback() {
@@ -949,12 +969,14 @@ export class VviinnVpsWidget {
                     />
                   )}
 
-                  <vviinn-selected-filters
-                    locale={this.locale}
-                    currencySign={this.currencySign}
-                    showInWidget={this.showInWidget}
-                    exportparts={filtersParts}
-                  />
+                  {!this.selectedFiltersBesideSorting && (
+                    <vviinn-selected-filters
+                      locale={this.locale}
+                      currencySign={this.currencySign}
+                      showInWidget={this.showInWidget}
+                      exportparts={filtersParts}
+                    />
+                  )}
 
                   {this.state.dynamicFilters?.length > 0 && (
                     <div
@@ -1025,6 +1047,7 @@ export class VviinnVpsWidget {
                     addPriceContainer={this.addPriceContainer}
                     loadMore={this.loadMore}
                     sortingShow={this.sortingShow}
+                    selectedFiltersShow={this.selectedFiltersBesideSorting}
                     oneClickDiscoveryMode={this.oneClickDiscoveryMode}
                     oneClickDiscoveryCampaigns={this.oneClickDiscoveryCampaigns}
                     parentSlots={[...this.parentSlots, ...this.slots]}
