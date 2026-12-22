@@ -1,32 +1,40 @@
 import { newSpecPage } from "@stencil/core/testing";
-import { h } from "@stencil/core";
 import { VviinnSorting } from "./vviinn-sorting";
-import { initializeLocale } from "../../locale";
-import type { Sorting } from "../../interfaces";
+import { resetStore, useSearchStore } from "../../store/search.store";
+import type { Recommendation } from "../../interfaces";
 
-const render = async (sorting: Sorting | null = null, disabled = false) => {
-  await initializeLocale("en");
-  const picked = jest.fn();
+const state = useSearchStore(false).state;
+const widgetState = useSearchStore(true).state;
+
+const products = (...ids: string[]) =>
+  ids.map((productId) => ({ productId }) as Recommendation);
+
+/** Renders over a search that answered with two products, unless given other results. */
+const render = async (results = products("a", "b")) => {
+  Object.assign(state, { searchStatus: "success", results });
   const page = await newSpecPage({
     components: [VviinnSorting],
-    template: () => (
-      <vviinn-sorting
-        sorting={sorting}
-        disabled={disabled}
-        onVviinnSortingChange={(event: CustomEvent) => picked(event.detail)}
-      />
-    ),
+    html: `<vviinn-sorting locale="en"></vviinn-sorting>`,
   });
+  const picked = jest.fn();
+  page.doc.addEventListener("vviinnSortingChanged", (event: CustomEvent) =>
+    picked(event.detail),
+  );
   const shadow = page.root.shadowRoot;
-  const toggle = shadow.querySelector<HTMLButtonElement>(".toggle");
+  const toggle = () => shadow.querySelector<HTMLButtonElement>(".toggle");
   const options = () =>
     Array.from(shadow.querySelectorAll<HTMLButtonElement>(".option"));
   const openList = async () => {
-    toggle.click();
+    toggle().click();
     await page.waitForChanges();
   };
   return { page, shadow, toggle, options, openList, picked };
 };
+
+beforeEach(() => {
+  resetStore("components", "all");
+  resetStore("widget", "all");
+});
 
 describe("vviinn-sorting", () => {
   it("lists the orders once the chip is clicked", async () => {
@@ -41,32 +49,46 @@ describe("vviinn-sorting", () => {
       "Price: High to Low",
       "Name",
     ]);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("tells the order picked and closes the list", async () => {
+  it("tells the page the order picked and closes the list", async () => {
     const { page, options, openList, picked } = await render();
     await openList();
 
     options()[2].click();
     await page.waitForChanges();
 
-    expect(picked).toHaveBeenCalledWith({ attribute: "price", order: "desc" });
+    expect(picked).toHaveBeenCalledWith({
+      sorting: { attribute: "price", order: "desc" },
+      isTriggeredByVpsWidget: false,
+    });
     expect(options()).toHaveLength(0);
   });
 
-  it("names the order on screen and clears it to relevance", async () => {
-    const { shadow, picked } = await render({
-      attribute: "price",
-      order: "asc",
-    });
+  it("tells nothing when the order picked is the one on screen", async () => {
+    state.sorting = { attribute: "price", order: "desc" };
+    const { options, openList, picked } = await render();
+    await openList();
+
+    options()[2].click();
+
+    expect(picked).not.toHaveBeenCalled();
+  });
+
+  it("names the order of the search on screen and clears it to relevance", async () => {
+    state.sorting = { attribute: "price", order: "asc" };
+    const { shadow, picked } = await render();
 
     expect(shadow.querySelector(".label").textContent).toBe(
       "Price: Low to High",
     );
     shadow.querySelector<HTMLButtonElement>(".clear").click();
 
-    expect(picked).toHaveBeenCalledWith(null);
+    expect(picked).toHaveBeenCalledWith({
+      sorting: null,
+      isTriggeredByVpsWidget: false,
+    });
   });
 
   it("shows no name and no clear button in relevance order", async () => {
@@ -74,6 +96,45 @@ describe("vviinn-sorting", () => {
 
     expect(shadow.querySelector(".label")).toBeNull();
     expect(shadow.querySelector(".clear")).toBeNull();
+  });
+
+  it("follows the store of its own shape, not the widget's", async () => {
+    widgetState.sorting = { attribute: "price", order: "asc" };
+    const { shadow } = await render();
+
+    expect(shadow.querySelector(".label")).toBeNull();
+  });
+
+  it("shows nothing while there are no results to sort", async () => {
+    const { toggle } = await render([]);
+
+    expect(toggle()).toBeNull();
+  });
+
+  it.each([
+    ["a first page loads", { searchStatus: "loading" as const }],
+    ["the upload's hi-res search is pending", { hiResPending: true }],
+  ])("neither opens nor clears while %s", async (_, pending) => {
+    state.sorting = { attribute: "price", order: "asc" };
+    const { page, shadow, options, openList, picked } = await render();
+    Object.assign(state, pending);
+    await page.waitForChanges();
+
+    await openList();
+    shadow.querySelector<HTMLButtonElement>(".clear").click();
+
+    expect(options()).toHaveLength(0);
+    expect(picked).not.toHaveBeenCalled();
+  });
+
+  it("closes the list once a first page starts loading", async () => {
+    const { page, options, openList } = await render();
+    await openList();
+
+    state.searchStatus = "loading";
+    await page.waitForChanges();
+
+    expect(options()).toHaveLength(0);
   });
 
   const escape = () =>
@@ -107,29 +168,6 @@ describe("vviinn-sorting", () => {
     page.root.dispatchEvent(escape());
 
     expect(modal).toHaveBeenCalled();
-  });
-
-  it("neither opens nor clears while disabled", async () => {
-    const { shadow, options, openList, picked } = await render(
-      { attribute: "price", order: "asc" },
-      true,
-    );
-
-    await openList();
-    shadow.querySelector<HTMLButtonElement>(".clear").click();
-
-    expect(options()).toHaveLength(0);
-    expect(picked).not.toHaveBeenCalled();
-  });
-
-  it("closes the list once disabled", async () => {
-    const { page, options, openList } = await render();
-    await openList();
-
-    page.root.disabled = true;
-    await page.waitForChanges();
-
-    expect(options()).toHaveLength(0);
   });
 
   it("closes the list on a click outside", async () => {

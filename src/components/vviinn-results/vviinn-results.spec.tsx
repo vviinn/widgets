@@ -16,7 +16,6 @@ jest.mock("../../searchSession/searchSession", () => ({
 import * as E from "fp-ts/Either";
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnResults } from "./vviinn-results";
-import { VviinnSorting } from "../vviinn-sorting/vviinn-sorting";
 import { trackEvent } from "../../store/store";
 import {
   resetResultEvents,
@@ -60,7 +59,7 @@ const state = useSearchStore(false).state;
 
 const render = (attributes = "") =>
   newSpecPage({
-    components: [VviinnResults, VviinnSorting],
+    components: [VviinnResults],
     html: `<vviinn-results token="t" ${attributes}></vviinn-results>`,
   });
 
@@ -202,7 +201,7 @@ describe("usage ID", () => {
   });
 });
 
-describe("sorting", () => {
+describe("results toolbar", () => {
   const byPriceAsc = { attribute: "price", order: "asc" as const };
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -233,27 +232,41 @@ describe("sorting", () => {
 
   type Page = Awaited<ReturnType<typeof render>>;
 
-  const sortingControl = (page: Page) =>
-    page.root.shadowRoot.querySelector("vviinn-sorting");
+  const toolbar = (page: Page) =>
+    page.root.shadowRoot.querySelector('[part="results-toolbar"]');
 
-  const pick = async (page: Page, sorting: Sorting | null) => {
-    sortingControl(page).dispatchEvent(
-      new CustomEvent("vviinnSortingChange", { detail: sorting }),
+  const pick = async (
+    sorting: Sorting | null,
+    isTriggeredByVpsWidget = false,
+  ) => {
+    document.dispatchEvent(
+      new CustomEvent("vviinnSortingChanged", {
+        detail: { sorting, isTriggeredByVpsWidget },
+      }),
     );
-    await page.waitForChanges();
     await flush();
   };
 
-  it("shows the control only when sorting-show is set", async () => {
-    expect(sortingControl(await renderTextResults(""))).toBeNull();
-    expect(sortingControl(await renderTextResults())).not.toBeNull();
+  it("shows the sorting only when sorting-show is set", async () => {
+    expect(toolbar(await renderTextResults(""))).toBeNull();
+    const row = toolbar(await renderTextResults());
+
+    expect(row.querySelector("vviinn-sorting")).not.toBeNull();
+  });
+
+  it("hides the row while there are no results", async () => {
+    const page = await renderTextResults();
+    Object.assign(state, { searchStatus: "error", results: [] });
+    await page.waitForChanges();
+
+    expect(toolbar(page)).toBeNull();
   });
 
   it("loads the first page of the search on screen in the order picked", async () => {
     const bodies = textSearchBodies();
-    const page = await renderTextResults();
+    await renderTextResults("");
 
-    await pick(page, byPriceAsc);
+    await pick(byPriceAsc);
 
     expect(state.sorting).toEqual(byPriceAsc);
     expect(bodies).toHaveLength(1);
@@ -265,22 +278,22 @@ describe("sorting", () => {
     expect(bodies[0]).not.toHaveProperty("offset");
   });
 
-  it("sends nothing when the order picked is the one on screen", async () => {
+  it("leaves a pick in the widget to the widget's results", async () => {
     const bodies = textSearchBodies();
-    const page = await renderTextResults();
-    state.sorting = { ...byPriceAsc };
+    await renderTextResults();
 
-    await pick(page, byPriceAsc);
+    await pick(byPriceAsc, true);
 
+    expect(state.sorting).toBeNull();
     expect(bodies).toHaveLength(0);
   });
 
   it("returns to relevance when the sorting is cleared", async () => {
     const bodies = textSearchBodies();
-    const page = await renderTextResults();
+    await renderTextResults();
     state.sorting = byPriceAsc;
 
-    await pick(page, null);
+    await pick(null);
 
     expect(state.sorting).toBeNull();
     expect(bodies[0]).not.toHaveProperty("sorting");
@@ -319,34 +332,5 @@ describe("sorting", () => {
     expect(state.sorting).toBeNull();
     expect(bodies[0]).toMatchObject({ query: "lamp" });
     expect(bodies[0]).not.toHaveProperty("sorting");
-  });
-
-  it("ignores picks while a first page loads, and takes them again once it answers", async () => {
-    const page = await renderTextResults();
-
-    state.searchStatus = "loading";
-    await page.waitForChanges();
-    expect(sortingControl(page).disabled).toBe(true);
-
-    state.searchStatus = "success";
-    await page.waitForChanges();
-    expect(sortingControl(page).disabled).toBe(false);
-  });
-
-  it("ignores picks while the upload's hi-res search is pending", async () => {
-    const page = await renderTextResults();
-
-    state.hiResPending = true;
-    await page.waitForChanges();
-
-    expect(sortingControl(page).disabled).toBe(true);
-  });
-
-  it("hides the control while there are no results to sort", async () => {
-    const page = await renderTextResults();
-    Object.assign(state, { searchStatus: "error", results: [] });
-    await page.waitForChanges();
-
-    expect(sortingControl(page)).toBeNull();
   });
 });

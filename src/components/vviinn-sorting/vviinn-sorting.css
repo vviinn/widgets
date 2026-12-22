@@ -1,8 +1,13 @@
 @import "../../variables.css";
 
 :host {
+  /**
+   * @prop --font-family: The font family of the sorting chip and its options.
+   */
   position: relative;
   display: inline-block;
+  /* Its own width even in a parent that stretches its children, so a click beside the chip is outside */
+  width: fit-content;
   font-family: var(--font-family, var(--font-family-base));
 }
 

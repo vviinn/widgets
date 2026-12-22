@@ -6,7 +6,6 @@ import {
   Host,
   Prop,
   State,
-  Watch,
   h,
 } from "@stencil/core";
 import i18next from "i18next";
@@ -14,9 +13,18 @@ import type { Sorting } from "../../interfaces";
 import { FilterIconClose, SortIcon } from "../vviinn-icons";
 import { addEventListenersWithSignal } from "../../dom";
 import { isSameSorting } from "../../store/helpers/isSameSorting";
+import { isSearchSettled } from "../../store/helpers/isSearchSettled";
+import { SearchStore, useSearchStore } from "../../store/search.store";
+import { Locale, initializeLocale } from "../../locale";
+import { SortingChangedEventData } from "../../recommendation/events";
 import { SORTING_OPTIONS, SortingOption } from "./options";
 
-/** A chip that opens the list of orders; once one is picked, the chip names it and clears it. */
+/**
+ * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
+ * @part sorting-chip-label - Name of the picked sorting option inside the chip.
+ * @part sorting-options - List of the sorting options.
+ * @part sorting-option - Button of a sorting option.
+ */
 @Component({
   tag: "vviinn-sorting",
   styleUrl: "vviinn-sorting.css",
@@ -25,17 +33,25 @@ import { SORTING_OPTIONS, SortingOption } from "./options";
 export class VviinnSorting {
   @Element() el: HTMLElement;
 
-  /** The order on screen; null is relevance. */
-  @Prop() sorting: Sorting | null = null;
-  /** Ignores picks while the results on screen are about to be replaced. */
-  @Prop() disabled: boolean = false;
+  /**
+   * Locale for text localization
+   * @since 2.232.0
+   */
+  @Prop() locale?: Locale;
+
+  /** @internal */
+  @Prop() showInWidget: boolean = false;
 
   @State() open = false;
 
-  /** The shopper picked an order; null is relevance. */
-  @Event({ bubbles: false, composed: false })
-  vviinnSortingChange: EventEmitter<Sorting | null>;
+  /**
+   * The shopper picked another order for the results; `sorting` is null for relevance.
+   * @since 2.232.0
+   */
+  @Event() vviinnSortingChanged: EventEmitter<SortingChangedEventData>;
 
+  private state?: SearchStore;
+  private disposeStoreListener?: () => void;
   private toggleButton?: HTMLButtonElement;
   /** Listens for clicks outside only while the list is open. */
   private outsideClickController?: AbortController;
@@ -43,13 +59,12 @@ export class VviinnSorting {
   /** Relevance has no sorting, so it is never the active option: the chip stays plain. */
   private get activeOption(): SortingOption | undefined {
     return SORTING_OPTIONS.find(
-      ({ sorting }) => sorting && isSameSorting(sorting, this.sorting),
+      ({ sorting }) => sorting && isSameSorting(sorting, this.state.sorting),
     );
   }
 
-  @Watch("disabled")
-  watchDisabled(disabled: boolean) {
-    if (disabled) this.close(false);
+  private get disabled() {
+    return !isSearchSettled(this.state);
   }
 
   private toggle = () => {
@@ -77,7 +92,11 @@ export class VviinnSorting {
   private pick = (sorting: Sorting | null) => {
     if (this.disabled) return;
     this.close(true);
-    this.vviinnSortingChange.emit(sorting);
+    if (isSameSorting(sorting, this.state.sorting)) return;
+    this.vviinnSortingChanged.emit({
+      sorting,
+      isTriggeredByVpsWidget: this.showInWidget,
+    });
   };
 
   private handleDocumentClick = (event: MouseEvent) => {
@@ -92,11 +111,29 @@ export class VviinnSorting {
     this.close(true);
   };
 
+  connectedCallback() {
+    const { state, onChange } = useSearchStore(this.showInWidget);
+    this.state = state;
+    const closeOnceDisabled = () => this.disabled && this.close(false);
+    const disposers = [
+      onChange("searchStatus", closeOnceDisabled),
+      onChange("hiResPending", closeOnceDisabled),
+    ];
+    this.disposeStoreListener = () => disposers.forEach((dispose) => dispose());
+  }
+
+  async componentWillLoad() {
+    await initializeLocale(this.locale);
+  }
+
   disconnectedCallback() {
     this.close(false);
+    this.disposeStoreListener?.();
   }
 
   render() {
+    if (!this.state.results.length) return <Host />;
+
     const active = this.activeOption;
     const activeLabel = active && i18next.t(`sorting.${active.labelKey}`);
 
@@ -146,7 +183,9 @@ export class VviinnSorting {
                   class="option"
                   part="sorting-option"
                   aria-current={
-                    isSameSorting(sorting, this.sorting) ? "true" : undefined
+                    isSameSorting(sorting, this.state.sorting)
+                      ? "true"
+                      : undefined
                   }
                   onClick={() => this.pick(sorting)}
                 >

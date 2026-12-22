@@ -47,8 +47,8 @@ import {
 } from "../../components";
 import { ErrorType } from "../vviinn-error";
 import { campaignTypeNames } from "../../campaign/Campaign";
-import { Sorting, TextSearchResponse } from "../../interfaces";
-import { isSameSorting } from "../../store/helpers/isSameSorting";
+import { TextSearchResponse } from "../../interfaces";
+import { isSearchSettled } from "../../store/helpers/isSearchSettled";
 import {
   ChangedFiltersEvent,
   DynamicFilterInternalData,
@@ -60,6 +60,7 @@ import {
   TextSearchEvent,
   TriggerSourceEvent,
   TriggerSourceEventData,
+  SortingChangedEventData,
 } from "../../recommendation/events";
 import {
   createFilterEvent,
@@ -89,6 +90,7 @@ import {
   listCardParts,
   contentCardParts,
   sortingParts,
+  resultsToolbarPart,
 } from "../../cssParts";
 import {
   findSlotElements,
@@ -181,7 +183,7 @@ export type ReplaceSlotsContentInParent = (
  * @part content-card-image-picture - Content card's image picture element.
  *
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
- * @part sorting-row - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
+ * @part results-toolbar - Row above the results that holds the sorting chip. Rendered only if `sorting-show` is set.
  * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
  * @part sorting-chip-label - Name of the picked sorting option inside the chip.
  * @part sorting-options - List of the sorting options.
@@ -750,9 +752,13 @@ export class VviinnResults {
     this.loadCurrentSearchPage(0);
   };
 
-  private sortingChangeHandler = ({ detail }: CustomEvent<Sorting | null>) => {
-    if (isSameSorting(detail, this.state.sorting)) return;
-    this.state.sorting = detail;
+  /** An inner-state listing has no sorting of its own, so a pick elsewhere on the page leaves it alone. */
+  private sortingChangedHandler = ({
+    detail,
+  }: CustomEvent<SortingChangedEventData>) => {
+    if (this.skipStateChanges(detail.isTriggeredByVpsWidget)) return;
+    if (this.useInnerState) return;
+    this.state.sorting = detail.sorting;
     resetResultEvents(this.storeName);
     this.loadCurrentSearchPage(0);
   };
@@ -863,6 +869,7 @@ export class VviinnResults {
         ["vviinnTextSearchStarted", this.textSearchStartedHandler],
         ["vviinnFiltersChanged", this.filtersChangedHandler],
         ["vviinnFilterTriggered", this.filterTriggeredHandler],
+        ["vviinnSortingChanged", this.sortingChangedHandler],
         [
           "vviinnOneClickDiscoveryAppendClosed",
           this.oneClickDiscoveryAppendClosedHandler,
@@ -1217,12 +1224,7 @@ export class VviinnResults {
     ));
   }
 
-  /** A first page or an upload's hi-res pass is loading: until it answers, the next request has no search to continue. */
-  private isReplacingResults() {
-    return this.state.searchStatus !== "success" || this.state.hiResPending;
-  }
-
-  private shouldShowSorting(resultsLength: number) {
+  private shouldShowToolbar(resultsLength: number) {
     return (
       this.sortingShow &&
       !this.useInnerState &&
@@ -1236,9 +1238,8 @@ export class VviinnResults {
       this.loadMore === "button" &&
       !this.useInnerState &&
       !this.showAspectRatioError &&
-      this.state.searchStatus === "success" &&
+      isSearchSettled(this.state) &&
       this.state.hasMoreResults &&
-      !this.state.hiResPending &&
       !this.showNextPageSkeletons
     );
   }
@@ -1255,7 +1256,7 @@ export class VviinnResults {
           "show-in-widget": this.showInWidget,
           "matching-discovery": this.oneClickDiscoveryMode === "append-slider",
         }}
-        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${sortingParts}`}
+        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${resultsToolbarPart}, ${sortingParts}`}
       >
         {renderExternalCSS(this.cssUrl)}
 
@@ -1279,13 +1280,12 @@ export class VviinnResults {
           id="vviinn-results-products"
           aria-busy={this.showNextPageSkeletons ? "true" : undefined}
         >
-          {this.shouldShowSorting(resultsLength) && (
-            <div class="sorting-row" part="sorting-row">
+          {this.shouldShowToolbar(resultsLength) && (
+            <div class="results-toolbar" part={resultsToolbarPart}>
               <vviinn-sorting
-                sorting={this.state.sorting}
-                disabled={this.isReplacingResults()}
+                locale={this.locale}
+                showInWidget={this.showInWidget}
                 exportparts={sortingParts}
-                onVviinnSortingChange={this.sortingChangeHandler}
               />
             </div>
           )}

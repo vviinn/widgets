@@ -48,6 +48,8 @@ export const productCardsGridPart = "products";
 
 export const showMoreButtonPart = "show-more-button";
 
+export const resultsToolbarPart = "results-toolbar";
+
 export const sortingParts = makeExportPartsString(sortingPartsList);
 
 export const imageParts = makeExportPartsString(imagePartsList);

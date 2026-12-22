@@ -117,6 +117,7 @@ The components below are the supported public API — the ones you place in your
 | `vviinn-filters` | Filter row |
 | `vviinn-extended-filters` | Filter modal |
 | `vviinn-selected-filters` | Active filter chips |
+| `vviinn-sorting` | Chip that sorts the results by price or name |
 | `vviinn-cropper` | Image cropping interface |
 
 Other components registered in the bundle are internal building blocks used by the widgets —

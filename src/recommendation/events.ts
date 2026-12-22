@@ -13,7 +13,7 @@ import {
   RequestDynamicFilterItem,
   ResponseDynamicFilterItem,
 } from "../campaign/VPRCampaignService";
-import { Rectangle } from "../interfaces";
+import { Rectangle, Sorting } from "../interfaces";
 import { Recommendation } from "../interfaces/product";
 import { SearchStoreName } from "../store/search.store";
 
@@ -115,6 +115,12 @@ export type ChangedFiltersEventData = {
   filters: RequestDynamicFilterItem[];
   el: HTMLElement;
   isTriggeredByVpsWidget?: boolean;
+};
+
+export type SortingChangedEventData = {
+  /** The order picked; null is relevance. */
+  sorting: Sorting | null;
+  isTriggeredByVpsWidget: boolean;
 };
 
 export type DynamicFilterTrackingData = {
