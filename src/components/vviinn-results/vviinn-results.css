@@ -148,13 +148,13 @@ products.hidden {
   display: none;
 }
 
-/* Top border sits 22px below the cards, 1px inside .footer-arrow so the arrow's white fill cuts it */
+/* Top border sits 23px below the cards, on the base of .footer-arrow, whose white fill cuts it */
 vviinn-recommendations-sidebar::part(body) {
   border: 1px solid var(--color-border-02);
   border-left: none;
   border-right: none;
   margin-top: calc(
-    22px - var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
+    23px - var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
   );
   max-height: unset;
 }
