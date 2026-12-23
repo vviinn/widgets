@@ -80,6 +80,13 @@
   margin-bottom: var(--spacing-200);
 }
 
+/* Its own host is display: contents, which leaves its chip row unable to shrink and scroll */
+:host(:not(.show-in-widget)) .results-toolbar vviinn-selected-filters {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* The widget's grid is positioned absolutely, so the row is its first item, on a row of its own */
 :host(.show-in-widget) .results-toolbar {
   grid-column: 1 / -1;

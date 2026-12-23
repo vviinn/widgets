@@ -618,9 +618,11 @@ export class VviinnVpsWidget {
     );
   }
 
-  /** On a phone the selected filters join the sorting chip above the results, which keeps the page to fewer rows. */
+  /** On a phone the selected filters join the sorting chip above the results, which keeps the page to fewer rows. With no results that row is hidden, so they stay under the search, where a filter that leaves nothing can be removed. */
   private get selectedFiltersBesideSorting() {
-    return this.sortingShow && this.isPhoneLayout;
+    return (
+      this.sortingShow && this.isPhoneLayout && this.state.results.length > 0
+    );
   }
 
   disconnectedCallback() {
