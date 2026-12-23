@@ -742,6 +742,14 @@ export class VviinnResults {
 
     setTextSearchQuery(this.storeName, detail.query);
 
+    if (detail.isInitialQuery) this.trackInitialTextSearch(detail.query);
+    // Submitting the query that is still loading repeats the same search
+    else if (!this.isTextSearchLoading(detail.query)) this.trackTextSearch();
+
+    this.getTextSearchResults();
+  };
+
+  private trackTextSearch() {
     const { campaignTypeId, ...rest } = this.getBasicEventData("TPS");
     const textSearchStartedEvent: WidgetEvent = createWidgetEvent("TPS")({
       action: "search",
@@ -750,9 +758,29 @@ export class VviinnResults {
     });
 
     trackEvent(textSearchStartedEvent, this.token, this.apiPath);
+  }
 
-    this.getTextSearchResults();
-  };
+  /**
+   * The page's query can reach the results from the URL, text-search-query and the search bar, in any order.
+   * The last text search counts once, also when a single-page app shows it again on another route, while the results stay on the page.
+   */
+  private trackInitialTextSearch(query: string) {
+    if (this.isLastTextSearch(query)) return;
+    this.trackTextSearch();
+  }
+
+  /** An image or listing search in between leaves searchedTextQuery behind, yet replaces the text results. */
+  private isLastTextSearch(query: string) {
+    const { searchType, searchedTextQuery } = this.state;
+    return searchType === "text" && searchedTextQuery === query;
+  }
+
+  /** A page that writes a submitted search back to text-search-query starts it before the search bar's event arrives. */
+  private isTextSearchLoading(query: string) {
+    return (
+      this.state.searchStatus === "loading" && this.isLastTextSearch(query)
+    );
+  }
 
   private filtersChangedHandler = async ({ detail }: ChangedFiltersEvent) => {
     const { filters, isTriggeredByVpsWidget } = detail;
@@ -910,6 +938,9 @@ export class VviinnResults {
     if (effectiveTextSearchQuery && !this.state.textSearchQuery) {
       setTextSearchQuery(this.storeName, effectiveTextSearchQuery);
     }
+    if (!this.showInWidget && this.state.textSearchQuery) {
+      this.trackInitialTextSearch(this.state.textSearchQuery);
+    }
     !this.showInWidget && this.getTextSearchResults();
   }
 
@@ -923,7 +954,11 @@ export class VviinnResults {
   @Watch("textSearchQuery")
   watchTextSearchQuery(newQuery: string) {
     if (this.showInWidget) return;
+    // A page that writes a submitted search back to the prop repeats a search already sent.
+    // Clearing the prop runs no search, so the same query set again repeats the last one too
+    const isNewSearch = newQuery && !this.isLastTextSearch(newQuery);
     setTextSearchQuery(this.storeName, newQuery);
+    isNewSearch && this.trackTextSearch();
     this.getTextSearchResults();
   }
 
