@@ -29,6 +29,7 @@ import {
   makeProductListingPageRequest,
   makeTextSearchRequest,
   makeUploadFileRequest,
+  makeVisualSearchRequest,
   resetStore,
   useSearchStore,
 } from "./search.store";
@@ -380,5 +381,77 @@ describe("usage IDs", () => {
 
     expect(state.usageId).toBe("lo");
     expect(state.productUsageIds).toEqual({ a: "lo", c: "lo" });
+  });
+});
+
+describe("sorting", () => {
+  const byPriceDesc = { attribute: "price", order: "desc" as const };
+
+  it("sends the sorting with a text search and with each of its next pages", async () => {
+    const { bodies, respond } = mockClient(textSearchSessionClient);
+    state.sorting = byPriceDesc;
+
+    const first = makeTextSearchRequest("components", "sofa", "token");
+    await respond(0, page("t1", "a", "b"));
+    await first;
+    const next = makeTextSearchRequest("components", "sofa", "token", {
+      requestId: "t1",
+      offset: 2,
+    });
+    await respond(1, page("t1", "c"));
+    await next;
+
+    expect(bodies[0].sorting).toEqual(byPriceDesc);
+    expect(bodies[1].sorting).toEqual(byPriceDesc);
+  });
+
+  it("sends no sorting for relevance", async () => {
+    const { bodies } = mockClient(textSearchSessionClient);
+
+    makeTextSearchRequest("components", "sofa", "token");
+    await flush();
+
+    expect(bodies[0]).not.toHaveProperty("sorting");
+  });
+
+  it("sends the sorting with a visual search", async () => {
+    const { bodies } = mockClient(visualSearchSessionClient);
+    state.sorting = byPriceDesc;
+
+    makeVisualSearchRequest("components", "v1", "token", { offset: 2 });
+    await flush();
+
+    expect(bodies[0].sorting).toEqual(byPriceDesc);
+  });
+
+  it("returns to relevance when a new search area is searched", async () => {
+    const { bodies } = mockClient(visualSearchSessionClient);
+    state.sorting = byPriceDesc;
+
+    makeVisualSearchRequest("components", "v1", "token", {
+      dropAppliedFilters: true,
+    });
+    await flush();
+
+    expect(bodies[0]).not.toHaveProperty("sorting");
+    expect(state.sorting).toBeNull();
+  });
+
+  it("sends the sorting with a listing page", async () => {
+    const { bodies } = mockClient(productListingPageSessionClient);
+    state.sorting = byPriceDesc;
+
+    makeProductListingPageRequest("brand", "drop", "token");
+    await flush();
+
+    expect(bodies[0].sorting).toEqual(byPriceDesc);
+  });
+
+  it("returns to relevance with the rest of the search state", () => {
+    state.sorting = byPriceDesc;
+
+    resetStore("components", "appStateOnly");
+
+    expect(state.sorting).toBeNull();
   });
 });

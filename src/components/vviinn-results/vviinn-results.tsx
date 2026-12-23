@@ -48,6 +48,7 @@ import {
 import { ErrorType } from "../vviinn-error";
 import { campaignTypeNames } from "../../campaign/Campaign";
 import { TextSearchResponse } from "../../interfaces";
+import { isSearchSettled } from "../../store/helpers/isSearchSettled";
 import {
   ChangedFiltersEvent,
   DynamicFilterInternalData,
@@ -60,6 +61,7 @@ import {
   TextSearchEvent,
   TriggerSourceEvent,
   TriggerSourceEventData,
+  SortingChangedEventData,
 } from "../../recommendation/events";
 import {
   createFilterEvent,
@@ -88,6 +90,9 @@ import {
   showMoreButtonPart,
   listCardParts,
   contentCardParts,
+  sortingParts,
+  resultsToolbarPart,
+  selectedFiltersParts,
 } from "../../cssParts";
 import {
   findSlotElements,
@@ -180,6 +185,18 @@ export type ReplaceSlotsContentInParent = (
  * @part content-card-image-picture - Content card's image picture element.
  *
  * @part show-more-button - Button that loads the next results. Rendered only if `load-more` is `button`.
+ * @part results-toolbar - Row above the results that holds the sorting and the selected filters. Rendered only if `sorting-show` or `selected-filters-show` is set.
+ * @part sorting-chip - Chip that opens the sorting options and, once one is picked, names it.
+ * @part sorting-chip-label - Name of the picked sorting option inside the chip.
+ * @part sorting-options - List of the sorting options.
+ * @part sorting-option - Button of a sorting option.
+ * @part selected-filters-list - List of selected filters.
+ * @part filters-sub-row - Row of the sub filters.
+ * @part filters-option-button - Button of the sub filter.
+ * @part filters-option-image - Image of the sub filter.
+ * @part filters-option-color-dot - Color Dot of the sub filter.
+ * @part filters-option-text - Text of the sub filter.
+ * @part filters-option-icon-wrapper - Icon Wrapper of the sub filter.
  *
  * @slot vviinn-results-vpr-icon - One-Click Discovery icon, hidden when `one-click-discovery-mode` is `unset`.
  * @slot vviinn-show-more-button-text - Text of the button that loads the next results. Rendered only if `load-more` is `button`.
@@ -272,6 +289,16 @@ export class VviinnResults {
    * @since 2.230.0
    */
   @Prop() loadMore: LoadMoreMode = "none";
+  /**
+   * Show a chip that sorts the results by price or name.
+   * @since 2.232.0
+   */
+  @Prop() sortingShow: boolean = false;
+  /**
+   * Show the selected filters in the row above the results, next to the sorting chip.
+   * @since 2.232.0
+   */
+  @Prop() selectedFiltersShow: boolean = false;
 
   /** One-Click Discovery Mode */
   @Prop() oneClickDiscoveryMode?: OneClickDiscoveryMode = "append-grid";
@@ -767,6 +794,17 @@ export class VviinnResults {
     this.loadCurrentSearchPage(0);
   };
 
+  /** An inner-state listing has no sorting of its own, so a pick elsewhere on the page leaves it alone. */
+  private sortingChangedHandler = ({
+    detail,
+  }: CustomEvent<SortingChangedEventData>) => {
+    if (this.skipStateChanges(detail.isTriggeredByVpsWidget)) return;
+    if (this.useInnerState) return;
+    this.state.sorting = detail.sorting;
+    resetResultEvents(this.storeName);
+    this.loadCurrentSearchPage(0);
+  };
+
   private filterTriggeredHandler = ({
     detail,
   }: CustomEvent<DynamicFilterInternalData>) => {
@@ -873,6 +911,7 @@ export class VviinnResults {
         ["vviinnTextSearchStarted", this.textSearchStartedHandler],
         ["vviinnFiltersChanged", this.filtersChangedHandler],
         ["vviinnFilterTriggered", this.filterTriggeredHandler],
+        ["vviinnSortingChanged", this.sortingChangedHandler],
         [
           "vviinnOneClickDiscoveryAppendClosed",
           this.oneClickDiscoveryAppendClosedHandler,
@@ -926,7 +965,10 @@ export class VviinnResults {
   @Watch("searchId")
   watchSearchId(newId: string) {
     if (this.showInWidget) return;
-    if (newId) this.getVisualSearchResults({ searchId: newId });
+    if (!newId) return;
+    // Another search, so it starts in relevance order
+    this.state.sorting = null;
+    this.getVisualSearchResults({ searchId: newId });
   }
 
   @Listen("vviinnProductLoad")
@@ -1232,20 +1274,56 @@ export class VviinnResults {
     ));
   }
 
+  /** Outside the widget the selected filters stay mounted with no results, so they catch the first query's chip and a filter that leaves nothing can still be removed. */
+  private shouldShowToolbar(resultsLength: number) {
+    if (
+      !(this.sortingShow || this.selectedFiltersShow) ||
+      this.useInnerState ||
+      this.showAspectRatioError
+    )
+      return false;
+    return (
+      resultsLength > 0 || (!this.showInWidget && this.selectedFiltersShow)
+    );
+  }
+
+  private renderToolbar() {
+    return (
+      <div class="results-toolbar" part={resultsToolbarPart}>
+        {this.sortingShow && (
+          <vviinn-sorting
+            locale={this.locale}
+            showInWidget={this.showInWidget}
+            exportparts={sortingParts}
+          />
+        )}
+        {this.selectedFiltersShow && (
+          <vviinn-selected-filters
+            class={{ "in-scrolling-row": this.showInWidget }}
+            locale={this.locale}
+            currencySign={this.currencySign}
+            showInWidget={this.showInWidget}
+            exportparts={selectedFiltersParts}
+          />
+        )}
+      </div>
+    );
+  }
+
   private shouldShowMoreButton() {
     return (
       this.loadMore === "button" &&
       !this.useInnerState &&
       !this.showAspectRatioError &&
-      this.state.searchStatus === "success" &&
+      isSearchSettled(this.state) &&
       this.state.hasMoreResults &&
-      !this.state.hiResPending &&
       !this.showNextPageSkeletons
     );
   }
 
   render() {
     const resultsLength = this.getResults().length;
+    const showToolbar = this.shouldShowToolbar(resultsLength);
     // An open discovery panel can sit past the last card, at the end of its row
     const showMoreOrder =
       Math.max(resultsLength, this.oneClickDiscoveryAppendIndex ?? 0) + 1;
@@ -1256,9 +1334,11 @@ export class VviinnResults {
           "show-in-widget": this.showInWidget,
           "matching-discovery": this.oneClickDiscoveryMode === "append-slider",
         }}
-        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}`}
+        exportparts={`${productCardParts}, ${listCardParts}, ${contentCardParts}, ${productCardsGridPart}, ${showMoreButtonPart}, ${resultsToolbarPart}, ${sortingParts}, ${selectedFiltersParts}`}
       >
         {renderExternalCSS(this.cssUrl)}
+
+        {!this.showInWidget && showToolbar && this.renderToolbar()}
 
         <div class="nothing-found">
           {this.getCurrentErrorType() && (
@@ -1280,6 +1360,7 @@ export class VviinnResults {
           id="vviinn-results-products"
           aria-busy={this.showNextPageSkeletons ? "true" : undefined}
         >
+          {this.showInWidget && showToolbar && this.renderToolbar()}
           {resultsLength > 0 && this.renderResults()}
           <div
             id="one-click-discovery-append"

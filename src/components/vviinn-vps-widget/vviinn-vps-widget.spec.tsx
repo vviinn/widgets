@@ -7,12 +7,13 @@ jest.mock("../../store/store", () => ({
   trackEvent: jest.fn(() => Promise.resolve()),
 }));
 
-import { newSpecPage } from "@stencil/core/testing";
+import { newSpecPage, SpecPage } from "@stencil/core/testing";
 import { VviinnVpsWidget } from "./vviinn-vps-widget";
 import { trackEvent } from "../../store/store";
 import { resetStore, useSearchStore } from "../../store/search.store";
 import type { SearchType } from "../../searchSession/searchSession";
 import type { BasicEventData } from "../../recommendation/events";
+import type { Recommendation } from "../../interfaces/product";
 
 const trackedEvents = () =>
   (trackEvent as jest.Mock).mock.calls.map(([event]) => event);
@@ -69,4 +70,69 @@ it("describes its own search as visual when it leaves the results to the page, w
   };
 
   expect(widget.getBasicEventData()).toMatchObject({ campaignTypeId: "VPS" });
+});
+
+describe("selected filters on a phone with the sorting", () => {
+  beforeEach(() => {
+    jest
+      .spyOn(Object.getPrototypeOf(window), "matchMedia")
+      .mockImplementation((media: string) => ({
+        media,
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  const renderResultSlide = async () => {
+    const page = await newSpecPage({
+      components: [VviinnVpsWidget],
+      html: `<vviinn-vps-widget token="t" sorting-show></vviinn-vps-widget>`,
+    });
+    // Its watcher scrolls the modal's body, which isn't rendered here
+    Object.assign(page.rootInstance, {
+      slidePositionWatcher: () => {},
+      slidePosition: 1,
+    });
+    await page.waitForChanges();
+    return page;
+  };
+
+  const filtersUnderSearch = (page: SpecPage) =>
+    page.root.shadowRoot.querySelector(
+      ".source-wrapper vviinn-selected-filters",
+    );
+
+  it("joins the sorting chip above the results", async () => {
+    useSearchStore(true).state.results = [
+      { productId: "p1" } as Recommendation,
+    ];
+    const page = await renderResultSlide();
+
+    expect(filtersUnderSearch(page)).toBeNull();
+    // vviinn-results isn't registered here, so its props land as attributes
+    expect(
+      page.root.shadowRoot
+        .querySelector("vviinn-results")
+        .hasAttribute("selectedfiltersshow"),
+    ).toBe(true);
+  });
+
+  it("goes back under the search when a filter leaves no results", async () => {
+    const { state } = useSearchStore(true);
+    state.results = [{ productId: "p1" } as Recommendation];
+    const page = await renderResultSlide();
+
+    state.results = [];
+    await page.waitForChanges();
+
+    expect(filtersUnderSearch(page)).not.toBeNull();
+    expect(
+      page.root.shadowRoot
+        .querySelector("vviinn-results")
+        .hasAttribute("selectedfiltersshow"),
+    ).toBe(false);
+  });
 });

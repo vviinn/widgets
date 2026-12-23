@@ -1,0 +1,115 @@
+@import "../../variables.css";
+
+:host {
+  /**
+   * @prop --font-family: The font family of the sorting chip and its options.
+   */
+  display: inline-block;
+  /* Its own width even in a parent that stretches its children, so a click beside the chip is outside */
+  width: fit-content;
+  font-family: var(--font-family, var(--font-family-base));
+}
+
+button {
+  margin: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* No disabled look: the chip would flash on every pick, while the results reload */
+button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  border-radius: var(--border-radius-100);
+  background: var(--surface-bg-color-01);
+  color: var(--color-icon-primary);
+}
+
+.chip:hover {
+  background: var(--surface-bg-color-01-hover);
+}
+
+.chip.active {
+  background: var(--surface-bg-color-inverse);
+  color: var(--color-text-inverse);
+}
+
+.chip.active:hover {
+  background: var(--surface-bg-color-inverse-hover);
+}
+
+/* The buttons carry the chip's padding, so the whole chip is clickable */
+.toggle,
+.clear {
+  display: flex;
+  align-items: center;
+  padding: var(--spacing-75);
+}
+
+.toggle {
+  gap: var(--spacing-25);
+}
+
+.active .toggle {
+  padding-right: 0;
+}
+
+.clear {
+  padding-left: var(--spacing-25);
+}
+
+.label {
+  padding: var(--spacing-25);
+  white-space: nowrap;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-400);
+  line-height: var(--line-height-body);
+  letter-spacing: var(--letter-spacing-body);
+}
+
+/* Placed under the chip by the component; above the cards' layers (up to 99) */
+.options {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  margin: var(--spacing-100) 0 0;
+  padding: var(--spacing-100);
+  list-style: none;
+  border: 1px solid var(--color-border-02);
+  border-radius: var(--border-radius-100);
+  background: var(--color-bg-base);
+  box-shadow: 0 6px 12px 0 rgba(0, 0, 0, 0.16);
+}
+
+/* The design's list padding and gaps sit inside the options, so each is clickable across the list */
+.option {
+  display: block;
+  width: 100%;
+  padding: var(--spacing-75) var(--spacing-100);
+  border-radius: var(--border-radius-50);
+  white-space: nowrap;
+  text-align: left;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-500);
+  line-height: var(--line-height-label);
+  letter-spacing: var(--letter-spacing-label);
+}
+
+.option:hover {
+  background: var(--surface-bg-color-01);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--color-border-inverse-00);
+  outline-offset: 2px;
+  border-radius: var(--border-radius-50);
+}

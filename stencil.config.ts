@@ -61,6 +61,7 @@ const PUBLIC_COMPONENT_TAGS = new Set([
   "vviinn-filters",
   "vviinn-extended-filters",
   "vviinn-selected-filters",
+  "vviinn-sorting",
   "vviinn-cropper",
 ]);
 

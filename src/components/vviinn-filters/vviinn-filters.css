@@ -710,6 +710,14 @@ vviinn-range-filter {
     padding: 0 var(--spacing-300);
   }
 
+  /* In a row that scrolls as a whole, such as the widget's results toolbar */
+  :host(.in-scrolling-row) .selected-filters-container,
+  :host(.in-scrolling-row) .selected-filters-wrapper {
+    overflow: visible;
+    width: auto;
+    padding: 0;
+  }
+
   .filters-modal.button .filters-modal-wrapper,
   .filters-modal.modal .filters-modal-wrapper {
     width: 100%;

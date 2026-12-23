@@ -20,6 +20,21 @@ export const hasDefaultSlotContent = (el: HTMLElement): boolean =>
         !(node as Element).getAttribute("slot"),
   );
 
+/** The element's ancestors as rendered, up to the document: through the slots it sits in and from shadow roots to their hosts. */
+export const getFlatTreeAncestors = (el: Element): Element[] => {
+  const ancestors: Element[] = [];
+  let node: Node | null = el.assignedSlot ?? el.parentNode;
+  while (node) {
+    if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE)
+      node = (node as ShadowRoot).host;
+    if (node?.nodeType !== Node.ELEMENT_NODE) break;
+    const element = node as Element;
+    ancestors.push(element);
+    node = element.assignedSlot ?? element.parentNode;
+  }
+  return ancestors;
+};
+
 // Intersection Observer utilities
 export * from "./intersectionObserver";
 
