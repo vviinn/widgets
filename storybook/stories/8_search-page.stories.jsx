@@ -125,9 +125,12 @@ export const TextSearchResultsPage = (args) => {
           search-query="${searchQuery}">
         </vviinn-text-search>
 
-        <div class="search-page-wrapper-result-filters">
-          <vviinn-extended-filters locale="en-US"></vviinn-extended-filters>
-          <vviinn-selected-filters locale="en-US"></vviinn-selected-filters>
+        <div class="search-page-wrapper-result-toolbar">
+          <vviinn-sorting locale="en-US"></vviinn-sorting>
+          <div class="search-page-wrapper-result-filters">
+            <vviinn-extended-filters locale="en-US"></vviinn-extended-filters>
+            <vviinn-selected-filters locale="en-US"></vviinn-selected-filters>
+          </div>
         </div>
 
         <vviinn-results 
@@ -163,9 +166,12 @@ export const ImageSearchResultsPage = (args) => {
           locale="en-US">
         </vviinn-text-search>
 
-        <div class="search-page-wrapper-result-filters">
-          <vviinn-extended-filters locale="en-US"></vviinn-extended-filters>
-          <vviinn-selected-filters locale="en-US"></vviinn-selected-filters>
+        <div class="search-page-wrapper-result-toolbar">
+          <vviinn-sorting locale="en-US"></vviinn-sorting>
+          <div class="search-page-wrapper-result-filters">
+            <vviinn-extended-filters locale="en-US"></vviinn-extended-filters>
+            <vviinn-selected-filters locale="en-US"></vviinn-selected-filters>
+          </div>
         </div>
 
         <vviinn-results 

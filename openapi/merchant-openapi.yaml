@@ -182,6 +182,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/text-search"
+        "400":
+          $ref: "#/components/responses/generic-error"
         "401":
           $ref: "#/components/responses/authentication-error"
         "403":
@@ -226,6 +228,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/visual-search"
+        "400":
+          $ref: "#/components/responses/generic-error"
         "401":
           $ref: "#/components/responses/authentication-error"
         "403":
@@ -396,6 +400,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/product-listing-page"
+        "400":
+          $ref: "#/components/responses/generic-error"
         "401":
           $ref: "#/components/responses/authentication-error"
         "403":
@@ -704,6 +710,29 @@ components:
         A page with fewer results than `resultsCount` is the last one; an offset beyond the end returns an empty result.
         After changing the filters, start again at `0`.
       example: 8
+    sorting:
+      type: object
+      description: |
+        Orders the results by an attribute instead of by relevance. Omit it for relevance.
+
+        Numbers sort by value, text alphabetically ignoring case and accents, and `false` before `true`.
+        Products without a value come last in either order. The sorting orders the most relevant products.
+
+        An attribute the site doesn't have, or whose values don't compare, returns 400.
+        Keep the sorting the same for every page of a list.
+      properties:
+        attribute:
+          type: string
+          minLength: 1
+          description: The attribute to order the results by.
+          example: price
+        order:
+          type: string
+          enum: [asc, desc]
+          default: asc
+          example: desc
+      required:
+        - attribute
     image-code:
       type: string
       example: "2"
@@ -1738,6 +1767,8 @@ components:
           $ref: "#/components/schemas/resultsCount"
         offset:
           $ref: "#/components/schemas/offset"
+        sorting:
+          $ref: "#/components/schemas/sorting"
         campaign:
           $ref: "#/components/schemas/campaign-id"
         staticFilters:
@@ -1798,6 +1829,8 @@ components:
           $ref: "#/components/schemas/resultsCount"
         offset:
           $ref: "#/components/schemas/offset"
+        sorting:
+          $ref: "#/components/schemas/sorting"
         campaign:
           $ref: "#/components/schemas/campaign-id"
         staticFilters:
@@ -1817,6 +1850,8 @@ components:
           $ref: "#/components/schemas/resultsCount"
         offset:
           $ref: "#/components/schemas/offset"
+        sorting:
+          $ref: "#/components/schemas/sorting"
         campaign:
           $ref: "#/components/schemas/campaign-id"
         staticFilters:
