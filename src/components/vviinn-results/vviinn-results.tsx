@@ -735,20 +735,23 @@ export class VviinnResults {
 
   /**
    * The page's query can reach the results from the URL, text-search-query and the search bar, in any order.
-   * The last searched query counts once, also when a single-page app shows it again on another route.
+   * The last text search counts once, also when a single-page app shows it again on another route, while the results stay on the page.
    */
   private trackInitialTextSearch(query: string) {
-    if (query === this.state.searchedTextQuery) return;
+    if (this.isLastTextSearch(query)) return;
     this.trackTextSearch();
+  }
+
+  /** An image or listing search in between leaves searchedTextQuery behind, yet replaces the text results. */
+  private isLastTextSearch(query: string) {
+    const { searchType, searchedTextQuery } = this.state;
+    return searchType === "text" && searchedTextQuery === query;
   }
 
   /** A page that writes a submitted search back to text-search-query starts it before the search bar's event arrives. */
   private isTextSearchLoading(query: string) {
-    const { searchType, searchStatus, searchedTextQuery } = this.state;
     return (
-      searchType === "text" &&
-      searchStatus === "loading" &&
-      searchedTextQuery === query
+      this.state.searchStatus === "loading" && this.isLastTextSearch(query)
     );
   }
 
@@ -914,7 +917,7 @@ export class VviinnResults {
     if (this.showInWidget) return;
     // A page that writes a submitted search back to the prop repeats a search already sent.
     // Clearing the prop runs no search, so the same query set again repeats the last one too
-    const isNewSearch = newQuery && newQuery !== this.state.searchedTextQuery;
+    const isNewSearch = newQuery && !this.isLastTextSearch(newQuery);
     setTextSearchQuery(this.storeName, newQuery);
     isNewSearch && this.trackTextSearch();
     this.getTextSearchResults();

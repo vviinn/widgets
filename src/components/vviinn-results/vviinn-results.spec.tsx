@@ -25,6 +25,7 @@ import {
 import {
   productListingPageSessionClient,
   textSearchSessionClient,
+  visualSearchSessionClient,
 } from "../../searchSession/searchSession";
 import type { Recommendation } from "../../interfaces";
 import type { FavoriteEventData } from "../../recommendation/events";
@@ -325,6 +326,39 @@ describe("text search event", () => {
     startSearch(page, "kleid", true);
 
     expect(searchEvents()).toHaveLength(3);
+  });
+
+  describe("after a search by search-id replaced the text results", () => {
+    beforeEach(() => {
+      (visualSearchSessionClient as jest.Mock).mockReturnValue(
+        () => new Promise(() => {}),
+      );
+    });
+
+    it("sends the last searched query set through text-search-query again", async () => {
+      const page = await renderAt(
+        "https://shop.test/category",
+        `text-search-query="kleid"`,
+      );
+
+      page.root.setAttribute("text-search-query", "");
+      page.root.setAttribute("search-id", "s1");
+      await page.waitForChanges();
+      page.root.setAttribute("text-search-query", "kleid");
+      await page.waitForChanges();
+
+      expect(searchEvents()).toHaveLength(2);
+    });
+
+    it("sends the last searched query a new search bar passes on load", async () => {
+      const page = await renderAt("https://shop.test/search?query=kleid");
+
+      page.root.setAttribute("search-id", "s1");
+      await page.waitForChanges();
+      startSearch(page, "kleid", true);
+
+      expect(searchEvents()).toHaveLength(2);
+    });
   });
 
   it("sends a search the shopper submits again after the one on load", async () => {
