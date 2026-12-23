@@ -138,7 +138,10 @@ export class VviinnExampleImage {
 
   private async selectImage() {
     if (!this.srcObject) return;
-    this.vviinnImageUploadStarted.emit(this.basicEventData);
+    this.vviinnImageUploadStarted.emit({
+      ...this.basicEventData,
+      isTriggeredByVpsWidget: this.storeName === "widget",
+    });
 
     const photoFrame = this.el.shadowRoot.getElementById("photo-frame");
     const video = this.videoElement;

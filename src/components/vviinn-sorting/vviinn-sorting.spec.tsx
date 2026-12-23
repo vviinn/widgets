@@ -147,14 +147,15 @@ describe("vviinn-sorting", () => {
       cancelable: true,
     });
 
-  it("closes only the list on Escape, keeping it from a modal around", async () => {
+  it("closes only the list on Escape wherever the focus is, keeping it from a modal around", async () => {
     const { page, options, openList } = await render();
-    const modal = jest.fn();
-    page.doc.addEventListener("keydown", modal);
     await openList();
+    // Mock-doc has no capture phase and runs every listener of a node, so the window stands for the modal's document
+    const modal = jest.fn();
+    page.win.addEventListener("keydown", modal);
 
     const event = escape();
-    page.root.dispatchEvent(event);
+    page.body.dispatchEvent(event);
     await page.waitForChanges();
 
     expect(options()).toHaveLength(0);

@@ -83,6 +83,11 @@ export class VviinnSorting {
       [["click", this.handleDocumentClick]],
       signal,
     );
+    // Captured on the document, ahead of the modal's listener, wherever the focus is: Safari doesn't focus a clicked button
+    document.addEventListener("keydown", this.handleKeyDown, {
+      capture: true,
+      signal,
+    });
     // The fixed list would stay put while the chip moves; scroll events don't bubble, so each ancestor is watched
     const closeList = () => this.close(false);
     getFlatTreeAncestors(this.el).forEach((ancestor) =>
@@ -121,7 +126,7 @@ export class VviinnSorting {
 
   /** Escape closes only the list: the widget's modal listens on the document, and its native dialog closes on the key's default action. */
   private handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !this.open) return;
+    if (event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
     this.close(true);
@@ -177,7 +182,7 @@ export class VviinnSorting {
     const activeLabel = active && i18next.t(`sorting.${active.labelKey}`);
 
     return (
-      <Host onKeyDown={this.handleKeyDown}>
+      <Host>
         <div
           class={{ chip: true, active: !!active }}
           part="sorting-chip"

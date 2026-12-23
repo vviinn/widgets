@@ -44,7 +44,7 @@ export type RedirectEventData = {
   [K in keyof CommonEventData]: CommonEventData[K];
 };
 
-export type ImageUploadEventData = { isTriggeredByVpsWidget?: boolean } & {
+export type ImageUploadEventData = { isTriggeredByVpsWidget: boolean } & {
   [K in keyof BasicEventData]: BasicEventData[K];
 };
 

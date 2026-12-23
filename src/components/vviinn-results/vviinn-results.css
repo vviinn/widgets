@@ -22,7 +22,10 @@
   display: grid;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: unset;
+  /* Room above the results toolbar for the chips' focus outline, which the overflow would clip.
+     The padding keeps the content in place; .products, positioned absolutely, takes it as its top. */
+  padding: var(--spacing-50) 0 0;
+  margin-top: calc(-1 * var(--spacing-50));
   position: relative;
   width: 100%;
 }
@@ -61,6 +64,7 @@
 }
 
 :host(.show-in-widget) .products {
+  top: var(--spacing-50);
   grid-template-columns: repeat(
     auto-fill,
     minmax(var(--product-card-width, var(--product-card-widget-min-width)), 1fr)
