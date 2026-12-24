@@ -17,6 +17,7 @@ import {
   listCardPartsList,
 } from "./product";
 import { suggestionsPartsList } from "./suggestions";
+import { sortingPartsList } from "./sorting";
 
 const makeExportPartsString = (...args: string[][]): string =>
   args.flat().join(", ");
@@ -46,6 +47,10 @@ export const energyLabelParts = makeExportPartsString(energyLabelPartsList);
 export const productCardsGridPart = "products";
 
 export const showMoreButtonPart = "show-more-button";
+
+export const resultsToolbarPart = "results-toolbar";
+
+export const sortingParts = makeExportPartsString(sortingPartsList);
 
 export const imageParts = makeExportPartsString(imagePartsList);
 

@@ -12,6 +12,9 @@ export type TextSearchResponse = s["text-search-response"];
 export type ProductListingPageRequest = s["product-listing-page-request"];
 export type ProductListingPageResponse = s["product-listing-page-response"];
 
+// Sorting
+export type Sorting = s["sorting"];
+
 // Auto-Suggest
 export type AutoSuggestRequest = s["auto-suggest-request"];
 export type AutoSuggestResponse = s["auto-suggest-response"];

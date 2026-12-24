@@ -242,6 +242,12 @@ vviinn-preloader {
 }
 
 @media (max-width: 768px) {
+  /* Edge to edge, like the filter rows above it */
+  vviinn-results::part(results-toolbar) {
+    margin-inline: calc(-1 * var(--spacing-300));
+    padding-inline: var(--spacing-300);
+  }
+
   .start-page {
     display: flex;
     flex-direction: column;

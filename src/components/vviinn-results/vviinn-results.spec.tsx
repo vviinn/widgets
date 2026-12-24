@@ -14,16 +14,22 @@ jest.mock("../../searchSession/searchSession", () => ({
 }));
 
 import * as E from "fp-ts/Either";
-import { newSpecPage } from "@stencil/core/testing";
+import { newSpecPage, SpecPage } from "@stencil/core/testing";
 import { VviinnResults } from "./vviinn-results";
+import { VviinnSelectedFilters } from "../vviinn-filters/vviinn-selected-filters";
 import { trackEvent } from "../../store/store";
 import {
   resetResultEvents,
   resetStore,
   useSearchStore,
 } from "../../store/search.store";
-import { productListingPageSessionClient } from "../../searchSession/searchSession";
-import type { Recommendation } from "../../interfaces";
+import {
+  productListingPageSessionClient,
+  textSearchSessionClient,
+  visualSearchSessionClient,
+} from "../../searchSession/searchSession";
+import type { Recommendation, Sorting } from "../../interfaces";
+import type { FavoriteEventData } from "../../recommendation/events";
 
 class NoopObserver {
   observe() {}
@@ -196,4 +202,374 @@ describe("usage ID", () => {
       ]),
     );
   });
+});
+
+describe("text search event", () => {
+  const searchEvents = () =>
+    trackedEvents().filter(
+      ({ typ, action }) => typ === "widget_event" && action === "search",
+    );
+
+  const renderAt = (url: string, attributes = "") =>
+    newSpecPage({
+      components: [VviinnResults],
+      url,
+      html: `<vviinn-results token="t" results-page-url="/search" ${attributes}></vviinn-results>`,
+    });
+
+  const startSearch = (
+    page: SpecPage,
+    query: string,
+    isInitialQuery?: boolean,
+  ) =>
+    page.doc.dispatchEvent(
+      new CustomEvent("vviinnTextSearchStarted", {
+        detail: { query, isTriggeredByVpsWidget: false, isInitialQuery },
+      }),
+    );
+
+  beforeEach(() => {
+    // The response never arrives: these tests look at what is sent when a search starts
+    (textSearchSessionClient as jest.Mock).mockReturnValue(
+      () => new Promise(() => {}),
+    );
+  });
+
+  it("sends the search of a query from the results page URL", async () => {
+    await renderAt("https://shop.test/search?query=kleid");
+
+    expect(searchEvents()).toEqual([
+      expect.objectContaining({ widget: "TPS", action: "search" }),
+    ]);
+  });
+
+  it("sends the search of a query passed through text-search-query", async () => {
+    await renderAt("https://shop.test/category", `text-search-query="kleid"`);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a search for each new text-search-query", async () => {
+    const page = await renderAt(
+      "https://shop.test/category",
+      `text-search-query="kleid"`,
+    );
+
+    page.root.setAttribute("text-search-query", "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(2);
+  });
+
+  it("sends nothing on a results page without a query", async () => {
+    await renderAt("https://shop.test/search");
+
+    expect(searchEvents()).toEqual([]);
+  });
+
+  it("sends a query from the URL once when the search bar passes it on load too", async () => {
+    const page = await renderAt("https://shop.test/search?query=kleid");
+
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends the search bar's query on load once when it reached the store before the results", async () => {
+    state.textSearchQuery = "kleid";
+    await renderAt("https://shop.test/search");
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends the search bar's query on load when nothing sent it before", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a submitted search once when the page writes it back to text-search-query", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    startSearch(page, "hose");
+    page.root.setAttribute("text-search-query", "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a submitted search once when the page writes it back to text-search-query before the results hear it", async () => {
+    const page = await renderAt("https://shop.test/category");
+
+    page.root.setAttribute("text-search-query", "hose");
+    startSearch(page, "hose");
+    await page.waitForChanges();
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends a query set through text-search-query after load once when the search bar passes it on load too", async () => {
+    const page = await renderAt("https://shop.test/search");
+
+    page.root.setAttribute("text-search-query", "kleid");
+    await page.waitForChanges();
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends the query a new search bar passes on load after other searches", async () => {
+    const page = await renderAt("https://shop.test/search?query=kleid");
+
+    startSearch(page, "hose");
+    startSearch(page, "kleid", true);
+
+    expect(searchEvents()).toHaveLength(3);
+  });
+
+  describe("after a search by search-id replaced the text results", () => {
+    beforeEach(() => {
+      (visualSearchSessionClient as jest.Mock).mockReturnValue(
+        () => new Promise(() => {}),
+      );
+    });
+
+    it("sends the last searched query set through text-search-query again", async () => {
+      const page = await renderAt(
+        "https://shop.test/category",
+        `text-search-query="kleid"`,
+      );
+
+      page.root.setAttribute("text-search-query", "");
+      page.root.setAttribute("search-id", "s1");
+      await page.waitForChanges();
+      page.root.setAttribute("text-search-query", "kleid");
+      await page.waitForChanges();
+
+      expect(searchEvents()).toHaveLength(2);
+    });
+
+    it("sends the last searched query a new search bar passes on load", async () => {
+      const page = await renderAt("https://shop.test/search?query=kleid");
+
+      page.root.setAttribute("search-id", "s1");
+      await page.waitForChanges();
+      startSearch(page, "kleid", true);
+
+      expect(searchEvents()).toHaveLength(2);
+    });
+  });
+
+  it("sends a search the shopper submits again after the one on load", async () => {
+    (textSearchSessionClient as jest.Mock).mockReturnValueOnce(() =>
+      Promise.resolve(
+        E.right({ requestId: "r1", usageId: "u1", data: { products: [] } }),
+      ),
+    );
+    const page = await renderAt("https://shop.test/search?query=kleid");
+    await page.waitForChanges();
+
+    startSearch(page, "kleid");
+
+    expect(searchEvents()).toHaveLength(2);
+  });
+});
+
+describe("results toolbar", () => {
+  const byPriceAsc = { attribute: "price", order: "asc" as const };
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  /** Keeps the text search bodies sent; the requests stay open. */
+  const textSearchBodies = () => {
+    const bodies: Record<string, unknown>[] = [];
+    (textSearchSessionClient as jest.Mock).mockImplementation(
+      (init: RequestInit) => {
+        bodies.push(JSON.parse(init.body as string));
+        return () => new Promise(() => undefined);
+      },
+    );
+    return bodies;
+  };
+
+  const renderTextResults = async (attributes = "sorting-show") => {
+    const page = await render(attributes);
+    Object.assign(state, {
+      searchType: "text",
+      searchStatus: "success",
+      searchedTextQuery: "sofa",
+      textSearchId: "t1",
+      results: products("a", "b"),
+    });
+    await page.waitForChanges();
+    return page;
+  };
+
+  type Page = Awaited<ReturnType<typeof render>>;
+
+  const toolbar = (page: Page) =>
+    page.root.shadowRoot.querySelector('[part="results-toolbar"]');
+
+  const pick = async (
+    sorting: Sorting | null,
+    isTriggeredByVpsWidget = false,
+  ) => {
+    document.dispatchEvent(
+      new CustomEvent("vviinnSortingChanged", {
+        detail: { sorting, isTriggeredByVpsWidget },
+      }),
+    );
+    await flush();
+  };
+
+  it("renders no row without sorting-show or selected-filters-show", async () => {
+    expect(toolbar(await renderTextResults(""))).toBeNull();
+  });
+
+  it.each([
+    ["sorting-show", true, false],
+    ["selected-filters-show", false, true],
+    ["sorting-show selected-filters-show", true, true],
+  ])("with %s, puts in one row", async (attributes, sorting, selected) => {
+    const row = toolbar(await renderTextResults(attributes));
+
+    expect(!!row.querySelector("vviinn-sorting")).toBe(sorting);
+    expect(!!row.querySelector("vviinn-selected-filters")).toBe(selected);
+  });
+
+  it("hides a row of the sorting alone while there are no results", async () => {
+    const page = await renderTextResults("sorting-show");
+    Object.assign(state, { searchStatus: "error", results: [] });
+    await page.waitForChanges();
+
+    expect(toolbar(page)).toBeNull();
+  });
+
+  it("keeps the selected filters while there are no results, so a filter that left nothing can be removed", async () => {
+    const page = await renderTextResults("sorting-show selected-filters-show");
+    Object.assign(state, { searchStatus: "success", results: [] });
+    await page.waitForChanges();
+
+    expect(
+      toolbar(page).querySelector("vviinn-selected-filters"),
+    ).not.toBeNull();
+  });
+
+  it("shows the query chip of the first search", async () => {
+    const page = await newSpecPage({
+      components: [VviinnResults, VviinnSelectedFilters],
+      html: `<vviinn-results token="t" selected-filters-show></vviinn-results>`,
+    });
+    document.dispatchEvent(
+      new CustomEvent("vviinnFilterTriggered", {
+        detail: {
+          kind: "sofa",
+          action: "select",
+          customTrigger: "TPS",
+          isTriggeredByVpsWidget: false,
+        },
+      }),
+    );
+    Object.assign(state, {
+      searchType: "text",
+      searchStatus: "success",
+      results: products("a"),
+    });
+    await page.waitForChanges();
+
+    const chips = toolbar(page)
+      .querySelector("vviinn-selected-filters")
+      .shadowRoot.querySelectorAll("li:not(.hidden)");
+    expect(Array.from(chips, (chip) => chip.textContent)).toContain("sofa");
+  });
+
+  it("loads the first page of the search on screen in the order picked", async () => {
+    const bodies = textSearchBodies();
+    await renderTextResults("");
+
+    await pick(byPriceAsc);
+
+    expect(state.sorting).toEqual(byPriceAsc);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      query: "sofa",
+      requestId: "t1",
+      sorting: byPriceAsc,
+    });
+    expect(bodies[0]).not.toHaveProperty("offset");
+  });
+
+  it("leaves a pick in the widget to the widget's results", async () => {
+    const bodies = textSearchBodies();
+    await renderTextResults();
+
+    await pick(byPriceAsc, true);
+
+    expect(state.sorting).toBeNull();
+    expect(bodies).toHaveLength(0);
+  });
+
+  it("returns to relevance when the sorting is cleared", async () => {
+    const bodies = textSearchBodies();
+    await renderTextResults();
+    state.sorting = byPriceAsc;
+
+    await pick(null);
+
+    expect(state.sorting).toBeNull();
+    expect(bodies[0]).not.toHaveProperty("sorting");
+  });
+
+  it("keeps the sorting when the filters change", async () => {
+    const bodies = textSearchBodies();
+    await renderTextResults();
+    state.sorting = byPriceAsc;
+
+    document.dispatchEvent(
+      new CustomEvent("vviinnFiltersChanged", {
+        detail: {
+          filters: [{ column: "color", values: ["red"] }],
+          isTriggeredByVpsWidget: false,
+        },
+      }),
+    );
+    await flush();
+
+    expect(bodies[0]).toMatchObject({ sorting: byPriceAsc });
+  });
+
+  it("returns to relevance for a new text search", async () => {
+    const bodies = textSearchBodies();
+    await renderTextResults();
+    state.sorting = byPriceAsc;
+
+    document.dispatchEvent(
+      new CustomEvent("vviinnTextSearchStarted", {
+        detail: { query: "lamp", isTriggeredByVpsWidget: false },
+      }),
+    );
+    await flush();
+
+    expect(state.sorting).toBeNull();
+    expect(bodies[0]).toMatchObject({ query: "lamp" });
+    expect(bodies[0]).not.toHaveProperty("sorting");
+  });
+});
+
+it("sends a favourite to tracking when it is added, not when it is removed", async () => {
+  const page = await render();
+  Object.assign(state, { searchType: "text", results: products("a") });
+  const favourite = (action: FavoriteEventData["action"]) =>
+    new CustomEvent("vviinnAddToFavorite", {
+      detail: { productId: "a", productRank: 0, campaignTypeId: "TPS", action },
+    });
+
+  page.root.dispatchEvent(favourite("add"));
+  page.root.dispatchEvent(favourite("remove"));
+
+  expect(trackedEvents()).toEqual([
+    expect.objectContaining({ typ: "add_to_wishlist_event", product: "a" }),
+  ]);
+  expect(trackedEvents()[0]).not.toHaveProperty("action");
 });

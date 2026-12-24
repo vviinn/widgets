@@ -13,7 +13,7 @@ import {
   RequestDynamicFilterItem,
   ResponseDynamicFilterItem,
 } from "../campaign/VPRCampaignService";
-import { Rectangle } from "../interfaces";
+import { Rectangle, Sorting } from "../interfaces";
 import { Recommendation } from "../interfaces/product";
 import { SearchStoreName } from "../store/search.store";
 
@@ -44,7 +44,7 @@ export type RedirectEventData = {
   [K in keyof CommonEventData]: CommonEventData[K];
 };
 
-export type ImageUploadEventData = { isTriggeredByVpsWidget?: boolean } & {
+export type ImageUploadEventData = { isTriggeredByVpsWidget: boolean } & {
   [K in keyof BasicEventData]: BasicEventData[K];
 };
 
@@ -85,6 +85,12 @@ export type ProductCardEventData = {
   [K in keyof CommonEventData]: CommonEventData[K];
 };
 
+export type FavoriteEventData = ProductCardEventData & {
+  action: "add" | "remove";
+};
+
+export type FavoriteEvent = CustomEvent<FavoriteEventData>;
+
 export type CrossSellingClickEventData = {
   productData: ProductCardEventData;
   animationInterval: number;
@@ -109,12 +115,20 @@ export type TextSearchEventData = {
   query: string;
   requestId?: string;
   isTriggeredByVpsWidget?: boolean;
+  /** The query the page loaded with, not one the shopper submitted */
+  isInitialQuery?: boolean;
 };
 
 export type ChangedFiltersEventData = {
   filters: RequestDynamicFilterItem[];
   el: HTMLElement;
   isTriggeredByVpsWidget?: boolean;
+};
+
+export type SortingChangedEventData = {
+  /** The order picked; null is relevance. */
+  sorting: Sorting | null;
+  isTriggeredByVpsWidget: boolean;
 };
 
 export type DynamicFilterTrackingData = {

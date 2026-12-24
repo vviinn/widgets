@@ -45,6 +45,24 @@ vviinn-cropper.active {
   flex: 1;
 }
 
+/* The sorting stays out of the filters' scroll container, which would clip its options */
+.search-page-wrapper-result-toolbar {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.search-page-wrapper-result-toolbar vviinn-sorting {
+  flex: none;
+}
+
+.search-page-wrapper-result-toolbar .search-page-wrapper-result-filters {
+  flex: 1;
+  min-width: 0;
+  margin: 0 !important;
+}
+
 .search-page-wrapper-result-filters {
   display: flex;
   flex-direction: column;

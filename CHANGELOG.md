@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.232.0](https://github.com/vviinn/widgets/compare/v2.231.0...v2.232.0) (2026-12-23)
+
+
+### Features
+
+* Add vviinn-sorting component, which sorts the results by price or name from anywhere on the page ([10e1d2f](https://github.com/vviinn/widgets/commit/10e1d2f8f708880a0d2cd9ce9a1e2c4710d959e9))
+* Vviinn Results: show the selected filters next to the sorting chip ([382c9b1](https://github.com/vviinn/widgets/commit/382c9b1b93f2b93dd4c051233a4da232c2c3c59e))
+* Vviinn Results: sort the results by price or name ([010b261](https://github.com/vviinn/widgets/commit/010b26115e694b3ca178fc5c07daeec26fed8f6f))
+
+
+### Bug Fixes
+
+* Vviinn Results: Put the one-click discovery panel's line back on the arrow's base ([fc725c5](https://github.com/vviinn/widgets/commit/fc725c5616011ff66fd8001a8df065b0aedd7c8a))
+
 ## [2.231.0](https://github.com/vviinn/widgets/compare/v2.230.0...v2.231.0) (2026-12-11)
 
 

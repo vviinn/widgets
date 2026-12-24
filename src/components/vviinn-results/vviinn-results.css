@@ -22,7 +22,10 @@
   display: grid;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: unset;
+  /* Room above the results toolbar for the chips' focus outline, which the overflow would clip.
+     The padding keeps the content in place; .products, positioned absolutely, takes it as its top. */
+  padding: var(--spacing-50) 0 0;
+  margin-top: calc(-1 * var(--spacing-50));
   position: relative;
   width: 100%;
 }
@@ -61,6 +64,7 @@
 }
 
 :host(.show-in-widget) .products {
+  top: var(--spacing-50);
   grid-template-columns: repeat(
     auto-fill,
     minmax(var(--product-card-width, var(--product-card-widget-min-width)), 1fr)
@@ -70,6 +74,42 @@
 :host(:not(.show-in-widget)) .products {
   position: static;
   padding: 0;
+}
+
+.results-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-150);
+  margin-bottom: var(--spacing-200);
+}
+
+/* Its own host is display: contents, which leaves its chip row unable to shrink and scroll */
+:host(:not(.show-in-widget)) .results-toolbar vviinn-selected-filters {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The widget's grid is positioned absolutely, so the row is its first item, on a row of its own */
+:host(.show-in-widget) .results-toolbar {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  /* The chips scroll sideways in one row, the sorting chip with them */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Room for the chips' focus outline, which the scrolling row would clip */
+  padding: var(--spacing-50);
+  margin: calc(-1 * var(--spacing-50));
+  margin-bottom: calc(
+    var(--spacing-200) - var(--spacing-50) -
+      var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
+  );
+}
+
+:host(.show-in-widget) .results-toolbar::-webkit-scrollbar {
+  display: none;
 }
 
 .hidden {
@@ -119,13 +159,13 @@ products.hidden {
   display: none;
 }
 
-/* Top border sits 22px below the cards, 1px inside .footer-arrow so the arrow's white fill cuts it */
+/* Top border sits 23px below the cards, on the base of .footer-arrow, whose white fill cuts it */
 vviinn-recommendations-sidebar::part(body) {
   border: 1px solid var(--color-border-02);
   border-left: none;
   border-right: none;
   margin-top: calc(
-    22px - var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
+    23px - var(--vviinn-results-row-gap, var(--vviinn-results-row-gap-default))
   );
   max-height: unset;
 }
