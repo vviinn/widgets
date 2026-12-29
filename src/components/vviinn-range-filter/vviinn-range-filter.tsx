@@ -63,6 +63,7 @@ export class VviinnPriceRange {
 
   private keyboardCommitTimer?: ReturnType<typeof setTimeout>;
   private isPointerAdjusting = false;
+  private lastSentInterval?: Interval;
 
   componentWillLoad() {
     slotChangeListener(this, this.el);
@@ -88,6 +89,9 @@ export class VviinnPriceRange {
   @Watch("selectedInterval")
   selectedIntervalChanged(newValue?: Interval, oldValue?: Interval) {
     if (isSameInterval(newValue, oldValue)) return;
+    // The parent passing back what was just sent must not undo the steps taken since.
+    if (isSameInterval(newValue, this.lastSentInterval)) return;
+    this.lastSentInterval = undefined;
     this.cancelKeyboardCommit();
     this.applySelectedInterval();
   }
@@ -98,6 +102,15 @@ export class VviinnPriceRange {
 
   private get hasPendingKeyboardCommit(): boolean {
     return this.keyboardCommitTimer !== undefined;
+  }
+
+  /** The parent reads a repeat of the applied interval as removing the filter. */
+  private get isAppliedInterval(): boolean {
+    const applied = this.lastSentInterval ?? this.selectedInterval;
+    return (
+      this.fromValue === (applied?.start ?? this.minValue) &&
+      this.toValue === (applied?.end ?? this.maxValue)
+    );
   }
 
   private applyHistogram() {
@@ -163,8 +176,10 @@ export class VviinnPriceRange {
     this.isPointerAdjusting = true;
   };
 
-  private handleSliderKeyDown = () => {
+  private handleSliderKeyDown = (event: KeyboardEvent) => {
     this.isPointerAdjusting = false;
+    // Escape closes the filter around the slider, which would drop the steps still waiting.
+    if (event.key === "Escape") this.commitKeyboardSteps();
   };
 
   /**
@@ -180,23 +195,29 @@ export class VviinnPriceRange {
 
     this.cancelKeyboardCommit();
     this.keyboardCommitTimer = setTimeout(
-      this.sendBackValue,
+      this.commitKeyboardSteps,
       KEYBOARD_COMMIT_DELAY_MS,
     );
   };
 
   private handleSliderBlur = () => {
-    if (this.hasPendingKeyboardCommit) this.sendBackValue();
+    this.commitKeyboardSteps();
+  };
+
+  private commitKeyboardSteps = () => {
+    if (!this.hasPendingKeyboardCommit) return;
+    if (this.isAppliedInterval) {
+      this.cancelKeyboardCommit();
+      return;
+    }
+    this.sendBackValue();
   };
 
   private sendBackValue = () => {
     this.cancelKeyboardCommit();
-    this.intervalChangeHandler({
-      interval: {
-        start: this.fromValue,
-        end: this.toValue,
-      },
-    });
+    const interval = { start: this.fromValue, end: this.toValue };
+    this.lastSentInterval = interval;
+    this.intervalChangeHandler({ interval });
   };
 
   private calculateInputSize = (value: string | number): number => {

@@ -236,12 +236,12 @@ describe("vviinn-range-filter keyboard commit", () => {
   it("fits pending keyboard steps into the bounds of a new histogram", async () => {
     const { page, root, handler } = await setup();
 
-    await keyboardSteps(page, "fromSlider", [1, 2]);
+    await keyboardSteps(page, "fromSlider", [20, 21]);
     root.histogram = histogram(10, 500);
     await page.waitForChanges();
     jest.advanceTimersByTime(COMMIT_DELAY_MS);
 
-    expect(sentIntervals(handler)).toEqual([{ start: 10, end: 500 }]);
+    expect(sentIntervals(handler)).toEqual([{ start: 21, end: 500 }]);
   });
 
   it("follows the selected interval when a new histogram arrives with nothing pending", async () => {
@@ -254,6 +254,56 @@ describe("vviinn-range-filter keyboard commit", () => {
     await page.waitForChanges();
 
     expect(labels(page)).toEqual(["100", "900"]);
+  });
+
+  it("sends nothing when keyboard steps return to the applied interval", async () => {
+    const { page, root, handler } = await setup();
+    root.selectedInterval = { start: 100, end: 900 };
+    await page.waitForChanges();
+
+    await keyboardSteps(page, "fromSlider", [101, 100]);
+    jest.advanceTimersByTime(COMMIT_DELAY_MS);
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(labels(page)).toEqual(["100", "900"]);
+  });
+
+  it("sends nothing when keyboard steps return to the full range with no interval applied", async () => {
+    const { page, handler } = await setup();
+
+    await keyboardSteps(page, "fromSlider", [1, 0]);
+    slider(page, "fromSlider").dispatchEvent(new Event("blur"));
+    jest.advanceTimersByTime(COMMIT_DELAY_MS);
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("sends pending keyboard steps on Escape, before the filter closes", async () => {
+    const { page, handler } = await setup();
+
+    await keyboardSteps(page, "fromSlider", [1, 2]);
+    slider(page, "fromSlider").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape" }),
+    );
+
+    expect(sentIntervals(handler)).toEqual([{ start: 2, end: 1000 }]);
+  });
+
+  it("keeps a step taken after a send when the sent interval comes back", async () => {
+    const { page, root, handler } = await setup();
+
+    await keyboardSteps(page, "fromSlider", [1]);
+    jest.advanceTimersByTime(COMMIT_DELAY_MS);
+    await keyboardSteps(page, "fromSlider", [2]);
+    root.selectedInterval = { start: 1, end: 1000 };
+    await page.waitForChanges();
+    expect(labels(page)[0]).toBe("2");
+
+    jest.advanceTimersByTime(COMMIT_DELAY_MS);
+    expect(sentIntervals(handler)).toEqual([
+      { start: 1, end: 1000 },
+      { start: 2, end: 1000 },
+    ]);
   });
 
   it("drops pending keyboard steps when removed from the page", async () => {
