@@ -14,6 +14,11 @@ export type Histogram = IntervalFilterValue[];
 const MIN_BAR_HEIGHT = 3;
 const MIN_SLIDER_MARGIN_PERCENT = 0.03; // 3% of total range
 const DIGITS_ONLY_REGEX = /[^\d]/g;
+// Trailing debounce: keyboard steps closer together than this are sent as one interval.
+const KEYBOARD_COMMIT_DELAY_MS = 500;
+
+const isSameInterval = (a?: Interval, b?: Interval) =>
+  a?.start === b?.start && a?.end === b?.end;
 
 /**
  * @slot vviinn-range-filter-from-label - Label text for the "From" input field.
@@ -56,34 +61,73 @@ export class VviinnPriceRange {
   @State() fromValue: number;
   @State() toValue: number;
 
+  private keyboardCommitTimer?: ReturnType<typeof setTimeout>;
+  private isPointerAdjusting = false;
+
   componentWillLoad() {
     slotChangeListener(this, this.el);
-    this.initializeValues();
+    this.applyHistogram();
+    this.applySelectedInterval();
+  }
+
+  disconnectedCallback() {
+    this.cancelKeyboardCommit();
+  }
+
+  @Watch("histogram")
+  histogramChanged() {
+    this.applyHistogram();
+    // A search answer arriving mid-adjustment must not undo the steps still waiting to be sent.
+    if (this.hasPendingKeyboardCommit) {
+      this.fitValuesIntoBounds();
+    } else {
+      this.applySelectedInterval();
+    }
   }
 
   @Watch("selectedInterval")
-  @Watch("histogram")
-  initializeValues() {
-    if (!this.histogram || this.histogram.length === 0) {
-      return;
-    }
+  selectedIntervalChanged(newValue?: Interval, oldValue?: Interval) {
+    if (isSameInterval(newValue, oldValue)) return;
+    this.cancelKeyboardCommit();
+    this.applySelectedInterval();
+  }
+
+  private get hasNoHistogram(): boolean {
+    return !this.histogram || this.histogram.length === 0;
+  }
+
+  private get hasPendingKeyboardCommit(): boolean {
+    return this.keyboardCommitTimer !== undefined;
+  }
+
+  private applyHistogram() {
+    if (this.hasNoHistogram) return;
 
     this.minValue = this.histogram[0].value.interval.start;
     this.maxValue =
       this.histogram[this.histogram.length - 1].value.interval.end;
 
-    if (this.selectedInterval) {
-      this.fromValue = this.selectedInterval.start ?? this.minValue;
-      this.toValue = this.selectedInterval.end ?? this.maxValue;
-    } else {
-      this.fromValue = this.minValue;
-      this.toValue = this.maxValue;
-    }
-
     const maxValueofFrequency = Math.max(
       ...this.histogram.map(({ value }) => value.frequency),
     );
     this.scalingFactor = 100 / maxValueofFrequency;
+  }
+
+  private applySelectedInterval() {
+    if (this.hasNoHistogram) return;
+
+    this.fromValue = this.selectedInterval?.start ?? this.minValue;
+    this.toValue = this.selectedInterval?.end ?? this.maxValue;
+  }
+
+  private fitValuesIntoBounds() {
+    this.toValue = this.clampAndEnforceMargin(this.toValue, "to");
+    this.fromValue = this.clampAndEnforceMargin(this.fromValue, "from");
+  }
+
+  private cancelKeyboardCommit() {
+    clearTimeout(this.keyboardCommitTimer);
+    this.keyboardCommitTimer = undefined;
   }
 
   private clampAndEnforceMargin = (
@@ -115,7 +159,38 @@ export class VviinnPriceRange {
     target.value = String(clampedValue);
   };
 
+  private handleSliderPointerDown = () => {
+    this.isPointerAdjusting = true;
+  };
+
+  private handleSliderKeyDown = () => {
+    this.isPointerAdjusting = false;
+  };
+
+  /**
+   * A drag fires `change` once, on release; a keyboard step fires it on every step,
+   * so keyboard steps are sent together once they stop.
+   */
+  private handleSliderChange = () => {
+    if (this.isPointerAdjusting) {
+      this.isPointerAdjusting = false;
+      this.sendBackValue();
+      return;
+    }
+
+    this.cancelKeyboardCommit();
+    this.keyboardCommitTimer = setTimeout(
+      this.sendBackValue,
+      KEYBOARD_COMMIT_DELAY_MS,
+    );
+  };
+
+  private handleSliderBlur = () => {
+    if (this.hasPendingKeyboardCommit) this.sendBackValue();
+  };
+
   private sendBackValue = () => {
+    this.cancelKeyboardCommit();
     this.intervalChangeHandler({
       interval: {
         start: this.fromValue,
@@ -285,7 +360,10 @@ export class VviinnPriceRange {
               step={1}
               value={this.fromValue}
               onInput={(e) => this.controlSlider(e, "from")}
-              onChange={this.sendBackValue}
+              onChange={this.handleSliderChange}
+              onPointerDown={this.handleSliderPointerDown}
+              onKeyDown={this.handleSliderKeyDown}
+              onBlur={this.handleSliderBlur}
               part="histogram-from-slider"
               aria-label={i18next.t("a11y.priceRangeMin")}
             />
@@ -297,7 +375,10 @@ export class VviinnPriceRange {
               step={1}
               value={this.toValue}
               onInput={(e) => this.controlSlider(e, "to")}
-              onChange={this.sendBackValue}
+              onChange={this.handleSliderChange}
+              onPointerDown={this.handleSliderPointerDown}
+              onKeyDown={this.handleSliderKeyDown}
+              onBlur={this.handleSliderBlur}
               part="histogram-to-slider"
               aria-label={i18next.t("a11y.priceRangeMax")}
             />
