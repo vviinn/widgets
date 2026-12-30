@@ -21,6 +21,8 @@ export const initializeLocale = async (locale?: string): Promise<void> => {
       lng: targetLocale,
       fallbackLng: "en",
       resources,
+      // Translations are rendered as text, so escaping would show up as HTML entities
+      interpolation: { escapeValue: false },
     });
   }
 };
