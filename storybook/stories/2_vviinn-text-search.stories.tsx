@@ -51,7 +51,6 @@ const Template = (args) => `
 
     <div class="search-page-wrapper-result-filters">
       <vviinn-extended-filters locale="${args.locale}"></vviinn-extended-filters>
-      <vviinn-selected-filters locale="${args.locale}"></vviinn-selected-filters>
     </div>
 
     <vviinn-results 
@@ -59,6 +58,8 @@ const Template = (args) => `
       api-path="${args.apiPath}"
       locale="${args.locale}"
       one-click-discovery-mode="append-grid"
+      sorting-show="true"
+      selected-filters-show="true"
       product-details-new-tab="true"
     ></vviinn-results>
   </div>
