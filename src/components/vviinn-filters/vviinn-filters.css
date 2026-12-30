@@ -157,6 +157,12 @@ vviinn-range-filter {
   }
 }
 
+/* The chips are items of the parent's row, so they wrap one by one after what precedes them there */
+:host(.in-shared-row) .selected-filters-container,
+:host(.in-shared-row) .selected-filters-wrapper {
+  display: contents;
+}
+
 .filters-sub-button {
   color: var(--color-text-primary);
   background: var(--surface-bg-color-01);

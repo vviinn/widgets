@@ -84,11 +84,20 @@
   margin-bottom: var(--spacing-200);
 }
 
-/* Its own host is display: contents, which leaves its chip row unable to shrink and scroll */
-:host(:not(.show-in-widget)) .results-toolbar vviinn-selected-filters {
-  display: block;
-  flex: 1 1 auto;
-  min-width: 0;
+:host(:not(.show-in-widget)) .results-toolbar {
+  gap: var(--spacing-100);
+}
+
+@media (max-width: 768px) {
+  :host(:not(.show-in-widget)) .results-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for the chips' focus outline, which the scrolling row would clip */
+    padding: var(--spacing-50);
+    margin: calc(-1 * var(--spacing-50));
+    margin-bottom: calc(var(--spacing-200) - var(--spacing-50));
+  }
 }
 
 /* The widget's grid is positioned absolutely, so the row is its first item, on a row of its own */
