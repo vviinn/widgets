@@ -358,6 +358,7 @@ vviinn-range-filter {
 }
 
 .filters-modal-sub-list .filters-more-modal-button {
+  flex-shrink: 0;
   max-width: 100%;
   height: auto;
   min-height: 36px;

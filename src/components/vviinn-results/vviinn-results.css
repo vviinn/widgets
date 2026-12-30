@@ -95,8 +95,10 @@
     scrollbar-width: none;
     /* Room for the chips' focus outline, which the scrolling row would clip */
     padding: var(--spacing-50);
-    margin: calc(-1 * var(--spacing-50));
-    margin-bottom: calc(var(--spacing-200) - var(--spacing-50));
+    margin-block: calc(-1 * var(--spacing-50))
+      calc(var(--spacing-200) - var(--spacing-50));
+    /* Not at the end: past a full-width host it would make the page scroll sideways */
+    margin-inline-start: calc(-1 * var(--spacing-50));
   }
 }
 
