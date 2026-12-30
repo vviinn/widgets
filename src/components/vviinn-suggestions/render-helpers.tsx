@@ -245,7 +245,7 @@ export const renderAnnotatedContent = (
             onClick={() => onAnnotationClick(segment.annotation)}
             type="button"
           >
-            {segment.content}
+            <span title={segment.content}>{segment.content}</span>
           </button>
         );
       })}

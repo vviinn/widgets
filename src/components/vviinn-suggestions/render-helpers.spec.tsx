@@ -46,3 +46,12 @@ it("renders an annotation with a script deeplink as plain text", async () => {
   expect(item.querySelector("a, button")).toBeNull();
   expect(item.textContent).toContain("Boots");
 });
+
+it("shows a suggestion's full text on hover", async () => {
+  const page = await render("");
+  const text = page.body.querySelector(
+    "button.suggestion-filter-button > span",
+  );
+
+  expect(text.getAttribute("title")).toBe("Boots");
+});

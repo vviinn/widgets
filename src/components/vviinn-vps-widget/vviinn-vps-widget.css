@@ -178,6 +178,8 @@ vviinn-overlayed-modal.first-screen::part(secondary-action) {
 .source-wrapper {
   display: grid;
   position: relative;
+  /* Keeps a long suggestion or filter name from widening the column */
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: min-content;
   padding: 0 12px 12px 24px;
   width: 100%;
