@@ -45,7 +45,6 @@ vviinn-cropper.active {
   flex: 1;
 }
 
-/* The sorting stays out of the filters' scroll container, which would clip its options */
 .search-page-wrapper-result-toolbar {
   display: flex;
   align-items: flex-start;
@@ -79,12 +78,24 @@ vviinn-cropper.active {
   .search-page-wrapper-result-filters vviinn-extended-filters {
     display: block;
   }
-  .search-page-wrapper-result-filters vviinn-selected-filters {
-    margin-top: 10px;
+
+  /* The sorting chip, the filters button and the selected filters scroll as one row */
+  .search-page-wrapper-result-toolbar {
+    align-items: center;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
-  .search-page-wrapper-result-filters
+
+  .search-page-wrapper-result-toolbar .search-page-wrapper-result-filters {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    overflow: visible;
+  }
+
+  .search-page-wrapper-result-toolbar
     vviinn-selected-filters::part(selected-filters-list) {
-    flex-wrap: wrap;
+    overflow: visible;
   }
 }
 

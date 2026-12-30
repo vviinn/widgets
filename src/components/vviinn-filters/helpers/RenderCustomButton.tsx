@@ -27,6 +27,10 @@ export const RenderCustomButton = ({
         ? buttonType
         : undefined;
 
+  // The image and crop chips take their text from a slot, which can differ from the label
+  const plainText =
+    buttonType === "text" || buttonType === "range" ? label : undefined;
+
   return (
     <li part="filters-sub-row" class={{ hidden }}>
       <button
@@ -51,14 +55,14 @@ export const RenderCustomButton = ({
 
         {buttonType === "text" && <TextIcon />}
 
-        <span part="filters-option-text">
+        <span part="filters-option-text" title={plainText}>
           {buttonType === "image" && (
             <slot name="vviinn-image-filter-text">{label}</slot>
           )}
           {buttonType === "crop" && (
             <slot name="vviinn-crop-filter-text">{label}</slot>
           )}
-          {(buttonType === "text" || buttonType === "range") && label}
+          {plainText}
         </span>
         {isClickable && <FilterIconClose />}
       </button>
