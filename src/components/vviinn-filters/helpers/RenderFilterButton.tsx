@@ -82,9 +82,7 @@ export const RenderFilterButton = ({
           ></div>
         )}
         {(showColorLabel || !hasHexCodeLength) && (
-          <span part="filters-option-text" title={label}>
-            {label}
-          </span>
+          <span part="filters-option-text">{label}</span>
         )}
         {renderIcon()}
       </button>

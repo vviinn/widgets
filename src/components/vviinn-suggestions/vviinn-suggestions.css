@@ -84,22 +84,18 @@
   display: flex;
   align-items: center;
   max-width: 100%;
-  height: 36px;
+  min-height: 36px;
   padding: var(--spacing-75);
   gap: var(--spacing-50);
 
-  white-space: nowrap;
+  text-align: left;
+  overflow-wrap: anywhere;
   border-radius: var(--border-radius-100);
   background-color: var(--surface-bg-color-01);
   transition: background-color 0.1s;
   font-family: var(--font-family, var(--font-family-base));
   font-size: var(--font-size-label);
   color: var(--color-text-primary);
-}
-
-.suggestion-filter-button > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .suggestion-filter-button:hover {

@@ -138,11 +138,22 @@ vviinn-range-filter {
   flex-wrap: wrap;
 }
 
-/* A phone keeps the chips at full length, in a row that scrolls sideways */
+/* A phone keeps the chips on one line, in a row that scrolls sideways */
 @media (min-width: 769px) {
   .selected-filters-wrapper > *,
   .selected-filters-wrapper .filters-more-modal-button {
     max-width: 100%;
+  }
+
+  .selected-filters-wrapper .filters-more-modal-button {
+    height: auto;
+    min-height: 36px;
+    text-align: left;
+  }
+
+  .selected-filters-wrapper .filters-more-modal-button > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -342,6 +353,14 @@ vviinn-range-filter {
 
 .filters-modal-sub-list .filters-more-modal-button {
   max-width: 100%;
+  height: auto;
+  min-height: 36px;
+  text-align: left;
+}
+
+.filters-modal-sub-list .filters-more-modal-button > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .filters-modal-close {
@@ -401,8 +420,6 @@ vviinn-range-filter {
 }
 
 .filters-more-modal-button > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   padding: var(--spacing-25);
 }

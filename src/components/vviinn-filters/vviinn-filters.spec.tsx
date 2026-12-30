@@ -1,6 +1,5 @@
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnFilters } from "./vviinn-filters";
-import { VviinnExtendedFilters } from "./vviinn-extended-filters";
 import { VviinnSelectedFilters } from "./vviinn-selected-filters";
 import { initializeLocale } from "../../locale";
 import { resetStore, useSearchStore } from "../../store/search.store";
@@ -8,10 +7,10 @@ import { appliedFilter, categoricalFilter } from "../../filters/testFixtures";
 
 const state = useSearchStore(false).state;
 
-const LONG_NAME = "Boxspringbetten ‹ Betten & Hochbetten/Kinder";
+const NAME = "Boxspringbetten ‹ Betten & Hochbetten/Kinder";
 
 const categoryFilter = {
-  ...categoricalFilter("category", [{ value: LONG_NAME, selected: false }]),
+  ...categoricalFilter("category", [{ value: NAME, selected: false }]),
   label: "Hosen/Shorts & Co",
   isPrimary: true,
 };
@@ -50,32 +49,17 @@ describe("filter labels", () => {
     );
   });
 
-  it("shows an option's full name on hover", async () => {
-    const { page, shadow } = await render(
-      VviinnExtendedFilters,
-      `<vviinn-extended-filters locale="en" mode="preview"></vviinn-extended-filters>`,
-    );
-    shadow
-      .querySelector<HTMLButtonElement>(".filters-modal-main-button")
-      .click();
-    await page.waitForChanges();
-
-    const name = shadow.querySelector(".filters-more-modal-button > span");
-    expect(name.getAttribute("title")).toBe(LONG_NAME);
-    expect(name.textContent).toBe(LONG_NAME);
-  });
-
-  it("names a selected filter in full on hover and for screen readers", async () => {
-    state.requestFilters = [appliedFilter("category", [LONG_NAME])];
+  it("names a selected filter for screen readers without HTML entities", async () => {
+    state.requestFilters = [appliedFilter("category", [NAME])];
     const { shadow } = await render(
       VviinnSelectedFilters,
       `<vviinn-selected-filters locale="en"></vviinn-selected-filters>`,
     );
 
-    const name = shadow.querySelector(`[title="${LONG_NAME}"]`);
-    expect(name).not.toBeNull();
-    expect(name.closest("button").getAttribute("aria-label")).toBe(
-      `Remove filter: ${LONG_NAME}`,
+    const labels = Array.from(
+      shadow.querySelectorAll(".filters-more-modal-button"),
+      (chip) => chip.getAttribute("aria-label"),
     );
+    expect(labels).toContain(`Remove filter: ${NAME}`);
   });
 });
