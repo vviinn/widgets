@@ -181,11 +181,21 @@ it("reports only the new cards when a hi-res pass refines the results", async ()
   expect(takeEvents()).toEqual(["load d:2 u2", "view d:2 u2"]);
 });
 
-it("sends nothing to tracking for the cards of a closed widget", async () => {
-  page.root.resultsVisible = false;
-
+it("keeps the product events of a closed widget from tracking and from the page", async () => {
+  const onPage: string[] = [];
+  ["vviinnProductLoad", "vviinnProductView"].forEach((name) =>
+    page.body.addEventListener(name, () => onPage.push(name)),
+  );
   await search("u2", ["a", "d"]);
+  scrollIntoView();
+  expect(onPage).toHaveLength(4);
+  onPage.length = 0;
+  takeEvents();
+
+  page.root.resultsVisible = false;
+  await search("u3", ["a", "e"]);
   scrollIntoView();
 
   expect(takeEvents()).toEqual([]);
+  expect(onPage).toEqual([]);
 });

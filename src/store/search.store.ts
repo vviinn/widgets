@@ -239,6 +239,8 @@ export const resetStore = (
   for (const key of excludedFields) {
     delete resetPayload[key];
   }
+  // A card still on screen may have reported the current number: a repeated one would silence it
+  delete resetPayload.resultsVersion;
   Object.assign(state, resetPayload);
 };
 

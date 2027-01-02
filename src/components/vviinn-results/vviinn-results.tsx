@@ -976,16 +976,24 @@ export class VviinnResults {
     this.getVisualSearchResults({ searchId: newId });
   }
 
+  /** The cards of a closed widget stay mounted: the page hears no more of them than tracking does. */
+  private holdBackHiddenCard(event: ProductCardEvent) {
+    if (!this.resultsVisible) event.stopPropagation();
+    return !this.resultsVisible;
+  }
+
   @Listen("vviinnProductLoad")
-  trackProductLoad({ detail }: ProductCardEvent) {
-    if (!this.resultsVisible || !this.isOwnCard(detail)) return;
+  trackProductLoad(event: ProductCardEvent) {
+    const { detail } = event;
+    if (!this.isOwnCard(detail) || this.holdBackHiddenCard(event)) return;
     const productLoadEvent = this.getProductTrackEvent(detail, "load");
     trackEvent(productLoadEvent, this.token, this.apiPath);
   }
 
   @Listen("vviinnProductView")
-  trackProductView({ detail }: ProductCardEvent) {
-    if (!this.resultsVisible || !this.isOwnCard(detail)) return;
+  trackProductView(event: ProductCardEvent) {
+    const { detail } = event;
+    if (!this.isOwnCard(detail) || this.holdBackHiddenCard(event)) return;
 
     // A card of the results a loading search replaces doesn't count as a view of the new results.
     if (!this.state.resultViewed && this.state.resultLoaded) {
