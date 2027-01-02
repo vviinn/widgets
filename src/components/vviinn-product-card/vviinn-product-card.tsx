@@ -238,6 +238,11 @@ export class VviinnProductCard {
   @Prop() widgetVersion: string;
   /** @internal */
   @Prop() index: number = 0;
+  /**
+   * Names the set of results the card is part of: once it changes, the card reports its product again
+   * @internal
+   */
+  @Prop() resultsVersion?: number;
   /** @internal */
   @Prop() updatingAllCards: boolean;
   /** @internal */
@@ -269,10 +274,10 @@ export class VviinnProductCard {
   @State() imageLoaded: boolean = false;
   @State() showSecondImage: boolean = false;
 
-  /** Emitted when the card has rendered its product, and again each time `product-id` changes */
+  /** Emitted when the card has rendered its product, and again each time `product-id` changes. In a widget, every card shown emits it again for each new set of results */
   @Event({ bubbles: true })
   vviinnProductLoad: EventEmitter<ProductCardEventData>;
-  /** Emitted when at least 95% of the card's image is visible */
+  /** Emitted when at least 95% of the card's image is visible, once for each `vviinnProductLoad` */
   @Event({ bubbles: true })
   vviinnProductView: EventEmitter<ProductCardEventData>;
   /** Emitted on a click on a link in the card, instead of following the link */
@@ -299,8 +304,9 @@ export class VviinnProductCard {
   vviinnUpdatingAllCardsFinished: EventEmitter;
 
   private reportedProductId?: string;
+  private reportedResultsVersion?: number;
+  private viewReported = false;
   private imageElement?: HTMLImageElement;
-  private visibilityTrackedElement?: HTMLImageElement | null;
   private intersectionObserver: IntersectionObserver;
   private hoverTimerManager = createHoverTimerManager();
   private imageProps: ImageProps;
@@ -358,25 +364,33 @@ export class VviinnProductCard {
   }
 
   componentDidUpdate() {
-    // Props settle only after the render, so a card the host reused for another product reports it here.
-    if (
-      this.reportedProductId !== undefined &&
-      this.reportedProductId !== this.productId
-    ) {
+    // Props settle only after the render, so a card the host reused for another product or set of results reports it here.
+    if (this.reportedProductId !== undefined && !this.isReported()) {
       this.reportProductLoad();
-      this.resetVisibilityTracking();
+      this.cleanupVisibilityTracking();
     }
     // A set-mode swap shows a skeleton first, so the view is armed once the transition ends.
     this.initializeVisibilityTracking();
   }
 
+  private isReported = () =>
+    this.reportedProductId === this.productId &&
+    this.reportedResultsVersion === this.resultsVersion;
+
   private reportProductLoad() {
     this.reportedProductId = this.productId;
+    this.reportedResultsVersion = this.resultsVersion;
+    this.viewReported = false;
     this.vviinnProductLoad.emit(this.productData);
   }
 
   private initializeVisibilityTracking() {
-    if (!this.imageElement || this.intersectionObserver || this.showSkeleton())
+    if (
+      !this.imageElement ||
+      this.intersectionObserver ||
+      this.viewReported ||
+      this.showSkeleton()
+    )
       return;
 
     const config: IntersectionObserverConfig = {
@@ -388,6 +402,7 @@ export class VviinnProductCard {
             O.map((analytics) => analytics.sendImpression(this.product)),
           );
           this.vviinnProductView.emit(this.productData);
+          this.viewReported = true;
           this.intersectionObserver?.disconnect();
         }
       },
@@ -402,13 +417,6 @@ export class VviinnProductCard {
   private cleanupVisibilityTracking() {
     this.intersectionObserver?.disconnect();
     this.intersectionObserver = null;
-    this.visibilityTrackedElement = null;
-  }
-
-  // Keeps the image ref from arming a second observer when the new product's image loads.
-  private resetVisibilityTracking() {
-    this.cleanupVisibilityTracking();
-    this.visibilityTrackedElement = this.imageElement;
   }
 
   @Listen("vviinnCrossSellingClick")
@@ -560,13 +568,8 @@ export class VviinnProductCard {
       title: this.productTitle,
       ref: (el: HTMLImageElement) => {
         this.imageElement = el;
-        if (el && this.visibilityTrackedElement !== el) {
-          this.cleanupVisibilityTracking();
-          this.visibilityTrackedElement = el;
-          this.initializeVisibilityTracking();
-        } else if (!el) {
-          this.cleanupVisibilityTracking();
-        }
+        this.cleanupVisibilityTracking();
+        this.initializeVisibilityTracking();
       },
       isSource: this.isSourceProduct,
       onLoadEnd: () => {

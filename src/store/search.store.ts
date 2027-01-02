@@ -104,6 +104,8 @@ type ReceivedDataDefaults = {
   usageId: string | null;
   /** The usage ID of the response that brought each product shown, by product ID. */
   productUsageIds: Record<string, string>;
+  /** Moves with each new set of results, so every card reports its product again. */
+  resultsVersion: number;
 };
 
 export type SearchStore = AppStateGlobalDefaults &
@@ -150,6 +152,7 @@ const receivedDataDefaults: ReceivedDataDefaults = {
   hiResPending: false,
   usageId: null,
   productUsageIds: {},
+  resultsVersion: 0,
 };
 
 const storeDefaults: SearchStore = {
@@ -290,7 +293,13 @@ const updateVisualSearchState =
     const usageId = isHiResUpdate
       ? (response.usageId ?? state.usageId)
       : response.usageId;
-    applyResultsPage(state, response.data.products, offset, usageId);
+    applyResultsPage(
+      state,
+      response.data.products,
+      offset,
+      usageId,
+      isHiResUpdate,
+    );
     if (offset > 0) return;
 
     const detectedObjects = response.interactions.suggestedSearchAreas.map(

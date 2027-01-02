@@ -366,6 +366,7 @@ describe("usage IDs", () => {
 
     expect(state.usageId).toBe("hi");
     expect(state.productUsageIds).toEqual({ a: "hi", c: "hi" });
+    expect(state.resultsVersion).toBe(1);
   });
 
   it("keeps the upload's usage ID when the hi-res search answers without one", async () => {

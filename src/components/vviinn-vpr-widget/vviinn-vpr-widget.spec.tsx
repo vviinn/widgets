@@ -9,8 +9,19 @@ jest.mock("../../store/store", () => ({
 
 import { newSpecPage } from "@stencil/core/testing";
 import { VviinnVprWidget } from "./vviinn-vpr-widget";
+import { VviinnCarousel } from "../vviinn-carousel/vviinn-carousel";
+import { VviinnProductCard } from "../vviinn-product-card/vviinn-product-card";
 import { trackEvent } from "../../store/store";
 import type { FavoriteEventData } from "../../recommendation/events";
+
+class NoopObserver {
+  observe() {}
+  disconnect() {}
+}
+Object.assign(globalThis, {
+  ResizeObserver: NoopObserver,
+  MutationObserver: NoopObserver,
+});
 
 type WithResponse = {
   handleRecommendationsSuccess: (response: unknown) => void;
@@ -19,7 +30,12 @@ type WithResponse = {
 const respond = (widget: unknown, productIds: string[], usageId?: string) =>
   (widget as WithResponse).handleRecommendationsSuccess({
     usageId,
-    data: { products: productIds.map((productId) => ({ productId })) },
+    data: {
+      products: productIds.map((productId) => ({
+        productId,
+        price: { actual: 100 },
+      })),
+    },
     interactions: { dynamicFilters: [] },
   });
 
@@ -98,4 +114,29 @@ it("sends a favourite to tracking when it is added, not when it is removed", asy
     expect.objectContaining({ typ: "add_to_wishlist_event", product: "a" }),
   ]);
   expect(trackedEvents()[0]).not.toHaveProperty("action");
+});
+
+it("reports every product of a new response, also one kept in its slot", async () => {
+  const page = await newSpecPage({
+    components: [VviinnVprWidget, VviinnCarousel, VviinnProductCard],
+    html: `<vviinn-vpr-widget token="t" campaign-type="VPR" mode="continuity"></vviinn-vpr-widget>`,
+  });
+  // Mock-doc events stop at a shadow root; in a browser the cards' composed ones reach the widget.
+  page.root.shadowRoot.addEventListener("vviinnProductLoad", (event) =>
+    page.root.dispatchEvent(event),
+  );
+  respond(page.rootInstance, ["a", "b"], "u1");
+  await page.waitForChanges();
+  (trackEvent as jest.Mock).mockClear();
+  let loaded = 0;
+  page.root.addEventListener("vviinnRecommendationsLoaded", () => loaded++);
+
+  respond(page.rootInstance, ["a", "c"], "u2");
+  await page.waitForChanges();
+
+  const productLoads = trackedEvents()
+    .filter(({ typ }) => typ === "product_load_event")
+    .map(({ product, rank, usageId }) => `${product}:${rank} ${usageId}`);
+  expect(productLoads).toEqual(["a:0 u2", "c:1 u2"]);
+  expect(loaded).toBe(1);
 });

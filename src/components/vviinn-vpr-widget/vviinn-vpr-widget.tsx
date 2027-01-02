@@ -308,6 +308,8 @@ export class VviinnVprWidget implements ComponentInterface {
   private resultViewed: boolean = false;
   /** The usage ID of the response on screen: its cards and result events carry it. */
   private usageId: string | null = null;
+  /** Moves with each response, so a card kept from the previous one reports its product again. */
+  private resultsVersion = 0;
   private isSetMode: boolean;
   private isGridMode: boolean;
   private requestDynamicFilters: RequestDynamicFilterItem[] = [];
@@ -617,6 +619,7 @@ export class VviinnVprWidget implements ComponentInterface {
     usageId,
   }: SimilarProductsResponse | CrossSellingResponse) {
     this.usageId = usageId ?? null;
+    this.resultsVersion += 1;
     this.vviinnResultLoad.emit(this.getBasicEventData());
     this.trackResultEvent("load");
     this.resultViewed = false;
@@ -683,6 +686,7 @@ export class VviinnVprWidget implements ComponentInterface {
         addToBasketShow={this.addToBasketShow}
         campaignTypeId={this.campaignType}
         index={index}
+        resultsVersion={this.resultsVersion}
         widgetElementId={this.id}
         widgetVersion={version}
         isSetMode={this.isSetMode}
@@ -735,6 +739,7 @@ export class VviinnVprWidget implements ComponentInterface {
         imageWidth={this.imageWidth}
         showScroll={this.showScroll}
         recommendations={this.recommendations}
+        resultsVersion={this.resultsVersion}
         sourceProduct={this.sourceProduct}
         widgetElementId={this.id}
         widgetVersion={version}

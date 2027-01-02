@@ -82,6 +82,8 @@ export class VviinnCarousel {
   @Prop() widgetElementId?: string;
   @Prop() gridArrowsDynamic: boolean;
   @Prop() recommendations: Recommendation[] = [];
+  /** Names the set of results, see the product card's prop of the same name. */
+  @Prop() resultsVersion?: number;
   @Prop() sourceProduct: Recommendation;
   @Prop() widgetVersion: string;
   @Prop() addToBasketShow: boolean;
@@ -546,6 +548,7 @@ export class VviinnCarousel {
     return (
       <vviinn-product-card
         index={rank}
+        resultsVersion={this.resultsVersion}
         productId={recommendation.productId}
         product={recommendation}
         productTitle={recommendation.title}

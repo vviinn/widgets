@@ -15,6 +15,7 @@ const emptyState = (): ResultsPageState => ({
   loadingMoreResults: false,
   usageId: null,
   productUsageIds: {},
+  resultsVersion: 0,
 });
 
 describe("applyResultsPage", () => {
@@ -124,5 +125,26 @@ describe("applyResultsPage", () => {
 
     expect(state.usageId).toBeNull();
     expect(state.productUsageIds).toEqual({});
+  });
+});
+
+describe("results version", () => {
+  it("moves with each new first page, also one with the same products", () => {
+    const state = emptyState();
+
+    applyResultsPage(state, products("a"), 0);
+    applyResultsPage(state, products("a"), 0);
+
+    expect(state.resultsVersion).toBe(2);
+  });
+
+  it("stays for a later page and for a refinement of the same search", () => {
+    const state = emptyState();
+    applyResultsPage(state, products("a"), 0);
+
+    applyResultsPage(state, products("b"), 1);
+    applyResultsPage(state, products("a", "c"), 0, "u2", true);
+
+    expect(state.resultsVersion).toBe(1);
   });
 });
