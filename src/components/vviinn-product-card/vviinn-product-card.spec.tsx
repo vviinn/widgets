@@ -50,29 +50,29 @@ it("drops the attributes when the brand and labels are cleared", async () => {
   expect(page.root.hasAttribute("data-custom-label-0")).toBe(false);
 });
 
+const renderTrackedCard = async (
+  markup = `<vviinn-product-card product-id="a" product-title="A"></vviinn-product-card>`,
+) => {
+  const page = await renderCard(markup);
+  const loads: string[] = [];
+  const views: string[] = [];
+  page.root.addEventListener("vviinnProductLoad", (e: CustomEvent) =>
+    loads.push(`${e.detail.productId}:${e.detail.productName}`),
+  );
+  page.root.addEventListener("vviinnProductView", (e: CustomEvent) =>
+    views.push(e.detail.productId),
+  );
+  return { page, loads, views };
+};
+
+// vviinn-image isn't registered here, so its image load is played by hand.
+const loadImage = (page: SpecPage) =>
+  page.root.shadowRoot
+    .querySelector("vviinn-image")
+    .imageRef(page.doc.createElement("img"));
+
 describe("a card reused for another product", () => {
   beforeEach(() => observers.clear());
-
-  const renderTrackedCard = async (
-    markup = `<vviinn-product-card product-id="a" product-title="A"></vviinn-product-card>`,
-  ) => {
-    const page = await renderCard(markup);
-    const loads: string[] = [];
-    const views: string[] = [];
-    page.root.addEventListener("vviinnProductLoad", (e: CustomEvent) =>
-      loads.push(`${e.detail.productId}:${e.detail.productName}`),
-    );
-    page.root.addEventListener("vviinnProductView", (e: CustomEvent) =>
-      views.push(e.detail.productId),
-    );
-    return { page, loads, views };
-  };
-
-  // vviinn-image isn't registered here, so its image load is played by hand.
-  const loadImage = (page: SpecPage) =>
-    page.root.shadowRoot
-      .querySelector("vviinn-image")
-      .imageRef(page.doc.createElement("img"));
 
   it("reports the load of the new product with its new data", async () => {
     const { page, loads } = await renderTrackedCard();
@@ -138,6 +138,68 @@ describe("a card reused for another product", () => {
     await page.waitForChanges();
     scrollIntoView();
     expect(views).toEqual(["a", "b"]);
+  });
+});
+
+describe("a card kept for the same product", () => {
+  beforeEach(() => observers.clear());
+
+  const renderSeenCard = async () => {
+    const tracked = await renderTrackedCard(
+      `<vviinn-product-card product-id="a" index="0"></vviinn-product-card>`,
+    );
+    tracked.page.root.resultsVersion = 1;
+    await tracked.page.waitForChanges();
+    loadImage(tracked.page);
+    scrollIntoView();
+    tracked.loads.length = 0;
+    tracked.views.length = 0;
+    return tracked;
+  };
+
+  const moveCard = ({ body, root }: SpecPage) => {
+    const wrapper = body.ownerDocument.createElement("div");
+    body.appendChild(wrapper);
+    wrapper.appendChild(root);
+  };
+
+  it("reports its product again for a new response, the view once it is visible", async () => {
+    const { page, loads, views } = await renderSeenCard();
+
+    page.root.resultsVersion = 2;
+    await page.waitForChanges();
+
+    expect(loads).toHaveLength(1);
+    expect(views).toEqual([]);
+    scrollIntoView();
+    expect(views).toEqual(["a"]);
+  });
+
+  it("reports one load and one view when the new response also moves it", async () => {
+    const { page, loads, views } = await renderSeenCard();
+
+    moveCard(page);
+    page.root.resultsVersion = 2;
+    page.root.index = 3;
+    await page.waitForChanges();
+    loadImage(page);
+    scrollIntoView();
+
+    expect(loads).toHaveLength(1);
+    expect(views).toEqual(["a"]);
+  });
+
+  it("reports nothing when it moves without a new response", async () => {
+    const { page, loads, views } = await renderSeenCard();
+
+    moveCard(page);
+    page.root.index = 3;
+    await page.waitForChanges();
+    loadImage(page);
+    scrollIntoView();
+
+    expect(loads).toEqual([]);
+    expect(views).toEqual([]);
   });
 });
 

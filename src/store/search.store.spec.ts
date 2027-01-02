@@ -360,12 +360,14 @@ describe("usage IDs", () => {
     await respond(0, usagePage("lo", "a", "b"));
     await uploading;
     expect(state.usageId).toBe("lo");
+    const uploadVersion = state.resultsVersion;
 
     await respond(1, usagePage("hi", "a", "c"));
     await flush();
 
     expect(state.usageId).toBe("hi");
     expect(state.productUsageIds).toEqual({ a: "hi", c: "hi" });
+    expect(state.resultsVersion).toBe(uploadVersion);
   });
 
   it("keeps the upload's usage ID when the hi-res search answers without one", async () => {
@@ -382,6 +384,21 @@ describe("usage IDs", () => {
     expect(state.usageId).toBe("lo");
     expect(state.productUsageIds).toEqual({ a: "lo", c: "lo" });
   });
+});
+
+it("never repeats a results version, not even after a reset", async () => {
+  const { respond } = mockClient(textSearchSessionClient);
+  const versions: number[] = [];
+
+  for (const i of [0, 1]) {
+    const request = makeTextSearchRequest("components", "sofa", "token");
+    await respond(i, usagePage(`u${i}`, "a"));
+    await request;
+    versions.push(state.resultsVersion);
+    resetStore("components", "all");
+  }
+
+  expect(versions[1]).toBeGreaterThan(versions[0]);
 });
 
 describe("sorting", () => {

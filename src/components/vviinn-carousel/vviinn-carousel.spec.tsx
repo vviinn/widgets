@@ -94,3 +94,35 @@ describe("rank in set mode", () => {
     expect(slots(carousel)).toEqual(["p4:4", "p9:9", "p6:6", "p7:7"]);
   });
 });
+
+describe("product loads in set mode", () => {
+  const collectLoads = (carousel: HTMLElement) => {
+    const loads: string[] = [];
+    carousel.addEventListener("vviinnProductLoad", (event: CustomEvent) => {
+      if (event.detail.productId) loads.push(event.detail.productId);
+    });
+    return loads;
+  };
+
+  it("come from every slot for a new response, also for a product kept in its slot", async () => {
+    const { page, carousel } = await renderSet();
+    const loads = collectLoads(carousel);
+
+    Object.assign(carousel, {
+      recommendations: [0, 21, 22, 23].map(recommendation),
+      resultsVersion: 1,
+    });
+    await page.waitForChanges();
+
+    expect(loads).toEqual(["p0", "p21", "p22", "p23"]);
+  });
+
+  it("come only from the slot that refreshes within a response", async () => {
+    const { page, carousel } = await renderSet();
+    const loads = collectLoads(carousel);
+
+    await refresh(page, carousel, "p1");
+
+    expect(loads).toEqual(["p5"]);
+  });
+});

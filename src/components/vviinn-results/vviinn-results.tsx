@@ -415,6 +415,11 @@ export class VviinnResults {
       : this.state.usageId;
   }
 
+  // The inner-state listing isn't in the store, so the searches counted there don't concern its cards
+  private getResultsVersion() {
+    return this.useInnerState ? undefined : this.state.resultsVersion;
+  }
+
   private replaceSlotsContent() {
     this.globalSlotsChanged.emit({
       slots: this.slots,
@@ -971,24 +976,27 @@ export class VviinnResults {
     this.getVisualSearchResults({ searchId: newId });
   }
 
+  /** The cards of a closed widget stay mounted: the page hears no more of them than tracking does. */
+  private holdBackHiddenCard(event: ProductCardEvent) {
+    if (!this.resultsVisible) event.stopPropagation();
+    return !this.resultsVisible;
+  }
+
   @Listen("vviinnProductLoad")
-  trackProductLoad({ detail }: ProductCardEvent) {
-    if (!this.isOwnCard(detail)) return;
+  trackProductLoad(event: ProductCardEvent) {
+    const { detail } = event;
+    if (!this.isOwnCard(detail) || this.holdBackHiddenCard(event)) return;
     const productLoadEvent = this.getProductTrackEvent(detail, "load");
     trackEvent(productLoadEvent, this.token, this.apiPath);
   }
 
   @Listen("vviinnProductView")
-  trackProductView({ detail }: ProductCardEvent) {
-    if (!this.isOwnCard(detail)) return;
+  trackProductView(event: ProductCardEvent) {
+    const { detail } = event;
+    if (!this.isOwnCard(detail) || this.holdBackHiddenCard(event)) return;
 
     // A card of the results a loading search replaces doesn't count as a view of the new results.
-    // A card kept from the previous results sends no view of the new ones: #40703
-    if (
-      this.resultsVisible &&
-      !this.state.resultViewed &&
-      this.state.resultLoaded
-    ) {
+    if (!this.state.resultViewed && this.state.resultLoaded) {
       this.vviinnResultView.emit(this.getBasicEventData());
       this.trackResultEvent("view");
       this.state.resultViewed = true;
@@ -1198,6 +1206,7 @@ export class VviinnResults {
         numberLocale={this.numberLocale}
         key={p.productId}
         index={i}
+        resultsVersion={this.getResultsVersion()}
         productTitle={p.title}
         productId={p.productId}
         product={p}
