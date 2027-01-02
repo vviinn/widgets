@@ -38,3 +38,12 @@ export const parameters = {
     },
   },
 };
+
+// Components share one search state, and only a removed vviinn-results resets it:
+// the previous story has to be gone before the next one connects.
+export const loaders = [
+  ({ id, canvasElement }) => {
+    if (canvasElement.dataset.storyId !== id) canvasElement.replaceChildren();
+    canvasElement.dataset.storyId = id;
+  },
+];

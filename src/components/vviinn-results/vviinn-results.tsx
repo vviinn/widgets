@@ -190,7 +190,7 @@ export type ReplaceSlotsContentInParent = (
  * @part sorting-chip-label - Name of the picked sorting option inside the chip.
  * @part sorting-options - List of the sorting options.
  * @part sorting-option - Button of a sorting option.
- * @part selected-filters-list - List of selected filters.
+ * @part selected-filters-list - List of selected filters. Has no box of its own: set the background, padding and gap on `results-toolbar`.
  * @part filters-sub-row - Row of the sub filters.
  * @part filters-option-button - Button of the sub filter.
  * @part filters-option-image - Image of the sub filter.
@@ -1299,7 +1299,10 @@ export class VviinnResults {
         )}
         {this.selectedFiltersShow && (
           <vviinn-selected-filters
-            class={{ "in-scrolling-row": this.showInWidget }}
+            class={{
+              "in-scrolling-row": this.showInWidget,
+              "in-shared-row": !this.showInWidget,
+            }}
             locale={this.locale}
             currencySign={this.currencySign}
             showInWidget={this.showInWidget}

@@ -921,9 +921,7 @@ export class VviinnVpsWidget {
                   )}
                 </div>
                 <vviinn-privacy-badge
-                  privacyBadgeText={i18next.t("privacyBadgeText", {
-                    interpolation: { escapeValue: false },
-                  })}
+                  privacyBadgeText={i18next.t("privacyBadgeText")}
                   class={{ invisible: this.haveErrors() }}
                 />
               </div>

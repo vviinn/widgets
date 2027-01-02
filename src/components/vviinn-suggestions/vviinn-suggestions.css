@@ -83,11 +83,13 @@
 
   display: flex;
   align-items: center;
-  height: 36px;
+  max-width: 100%;
+  min-height: 36px;
   padding: var(--spacing-75);
   gap: var(--spacing-50);
 
-  white-space: nowrap;
+  text-align: left;
+  overflow-wrap: anywhere;
   border-radius: var(--border-radius-100);
   background-color: var(--surface-bg-color-01);
   transition: background-color 0.1s;

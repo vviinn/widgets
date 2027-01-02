@@ -207,6 +207,8 @@ export const renderAnnotatedContent = (
       {segments.map((segment, i) => {
         const segmentKey = `${key}-${i}`;
         if (segment.type === "text") {
+          // The line breaks between suggestions would take a gap of their own in the row
+          if (!segment.content.trim()) return null;
           return (
             <span
               key={segmentKey}

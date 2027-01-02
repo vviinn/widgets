@@ -46,3 +46,30 @@ it("renders an annotation with a script deeplink as plain text", async () => {
   expect(item.querySelector("a, button")).toBeNull();
   expect(item.textContent).toContain("Boots");
 });
+
+it("leaves no empty element for the line break between two suggestions", async () => {
+  const suggestion = (start: number, length: number) =>
+    ({
+      locator: { start, length },
+      data: { items: [] },
+    }) as unknown as ContextAnnotation;
+  const page = await newSpecPage({
+    components: [],
+    template: () => (
+      <ul>
+        {renderAnnotatedContent(
+          "Try:\nBoots\nShoes",
+          [suggestion(5, 5), suggestion(11, 5)],
+          jest.fn(),
+          new Set(),
+          "s",
+        )}
+      </ul>
+    ),
+  });
+
+  const texts = Array.from(page.body.querySelector("li").children, (el) =>
+    el.textContent.trim(),
+  );
+  expect(texts).toEqual(["Try:", "Boots", "Shoes"]);
+});
