@@ -333,6 +333,9 @@ export class VviinnResults {
   @Prop() useInnerState?: boolean = false;
   /** @internal */
   @Prop() scrollableModalBody?: HTMLElement;
+  /** False while the widget is closed: its results stay mounted, but nobody sees them */
+  /** @internal */
+  @Prop() resultsVisible: boolean = true;
 
   @State() slotsReplaced: boolean;
   @State() oneClickDiscoveryAppendIndex: number;
@@ -984,7 +987,11 @@ export class VviinnResults {
 
     // A card of the results a loading search replaces doesn't count as a view of the new results.
     // A card kept from the previous results sends no view of the new ones: #40703
-    if (!this.state.resultViewed && this.state.resultLoaded) {
+    if (
+      this.resultsVisible &&
+      !this.state.resultViewed &&
+      this.state.resultLoaded
+    ) {
       this.vviinnResultView.emit(this.getBasicEventData());
       this.trackResultEvent("view");
       this.state.resultViewed = true;
@@ -1124,7 +1131,11 @@ export class VviinnResults {
     // The inner-state listing backs demos only, so its load isn't held for the new listing
     const isAwaitingNewResults =
       !this.useInnerState && this.state.searchStatus === "loading";
-    if (!this.state.resultLoaded && !isAwaitingNewResults) {
+    if (
+      this.resultsVisible &&
+      !this.state.resultLoaded &&
+      !isAwaitingNewResults
+    ) {
       this.vviinnResultLoad.emit(this.getBasicEventData());
       this.trackResultEvent("load");
       this.state.resultLoaded = true;

@@ -532,7 +532,6 @@ export class VviinnVpsWidget {
     } else {
       this.mode === "upload" && setTimeout(() => this.resetState(), 500);
       document.body.style.overflow = this.overflow;
-      this.showInWidget && resetResultEvents(this.storeName);
     }
   }
 
@@ -1031,6 +1030,7 @@ export class VviinnVpsWidget {
                       this.buttonElementId ?? this.widgetElementId
                     }
                     showInWidget={this.showInWidget}
+                    resultsVisible={this.active}
                     buttonElementId={this.buttonElementId}
                     imageResolutionWidth={this.imageResolutionWidth}
                     showMultipleImages={this.showMultipleImages}
