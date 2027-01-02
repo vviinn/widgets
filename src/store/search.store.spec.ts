@@ -186,8 +186,13 @@ describe("makeProductListingPageRequest", () => {
   });
 });
 
+const upload = (store: "components" | "shopTheLook" = "components") =>
+  makeUploadFileRequest(store, "token")({} as File);
+
+const hiResBodies = (bodies: Record<string, unknown>[]) =>
+  bodies.filter(({ query }) => "highResolutionImage" in (query as object));
+
 describe("hiResPending", () => {
-  const upload = () => makeUploadFileRequest("components", "token")({} as File);
   const setup = (hiRes: boolean) => {
     (shouldResize as jest.Mock).mockReturnValue(hiRes);
     return mockClient(visualSearchSessionClient);
@@ -256,9 +261,7 @@ describe("hiResPending", () => {
     await first;
     await flush();
 
-    const hiResIds = bodies
-      .filter(({ query }) => "highResolutionImage" in (query as object))
-      .map(({ requestId }) => requestId);
+    const hiResIds = hiResBodies(bodies).map(({ requestId }) => requestId);
     expect(hiResIds).toEqual(["v2"]);
   });
 
@@ -280,6 +283,124 @@ describe("hiResPending", () => {
     await flush();
 
     expect(state.hiResPending).toBe(false);
+  });
+});
+
+describe("a hi-res search refines the upload's results", () => {
+  /** An upload answered with a and b, its hi-res search sent and held open. */
+  const uploadAwaitingHiRes = async () => {
+    const client = mockClient(visualSearchSessionClient);
+    const uploading = upload();
+    await client.respond(0, page("v1", "a", "b"));
+    await uploading;
+    await flush();
+    return client;
+  };
+
+  beforeEach(() => {
+    (shouldResize as jest.Mock).mockReturnValue(true);
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  it("keeps the results, filters and next page when it fails", async () => {
+    const { respond } = await uploadAwaitingHiRes();
+    const filters = [{ column: "color" }] as typeof state.dynamicFilters;
+    state.dynamicFilters = filters;
+
+    await respond(1, failure);
+    await flush();
+
+    expect(ids()).toEqual(["a", "b"]);
+    expect(state.searchStatus).toBe("success");
+    expect(state.dynamicFilters).toEqual(filters);
+    expect(state.hasMoreResults).toBe(true);
+    expect(state.hiResPending).toBe(false);
+  });
+
+  it("leaves the results of a filter or area picked while it loads", async () => {
+    const { respond } = await uploadAwaitingHiRes();
+
+    const filtering = makeVisualSearchRequest("components", "v1", "token");
+    await respond(2, page("v1", "filtered"));
+    await filtering;
+    await respond(1, page("v1", "a", "c"));
+    await flush();
+
+    expect(ids()).toEqual(["filtered"]);
+  });
+
+  it("lets a filter picked while the photo is prepared for it answer last", async () => {
+    const { respond, bodies } = mockClient(visualSearchSessionClient);
+    const uploading = upload();
+    await respond(0, page("v1", "a", "b"));
+    await uploading;
+
+    const filtering = makeVisualSearchRequest("components", "v1", "token");
+    await flush();
+    const [hiRes] = hiResBodies(bodies);
+    const filterIndex = bodies.findIndex((body, i) => i > 0 && body !== hiRes);
+    if (hiRes) await respond(bodies.indexOf(hiRes), page("v1", "a", "c"));
+    await respond(filterIndex, page("v1", "filtered"));
+    await filtering;
+    await flush();
+
+    expect(ids()).toEqual(["filtered"]);
+  });
+
+  it("leaves a text search started while it loads", async () => {
+    const { respond } = await uploadAwaitingHiRes();
+    const text = mockClient(textSearchSessionClient);
+
+    const searching = makeTextSearchRequest("components", "sofa", "token");
+    await text.respond(0, page("t1", "sofa"));
+    await searching;
+    await respond(1, page("v1", "a", "c"));
+    await flush();
+
+    expect(ids()).toEqual(["sofa"]);
+  });
+
+  it("leaves a text search started while the photo is prepared for upload", async () => {
+    const { respond, bodies } = mockClient(visualSearchSessionClient);
+    const text = mockClient(textSearchSessionClient);
+
+    const uploading = upload();
+    const searching = makeTextSearchRequest("components", "sofa", "token");
+    await text.respond(0, page("t1", "sofa"));
+    await searching;
+    await respond(0, page("v1", "a", "b"));
+    await uploading;
+    await flush();
+
+    expect(ids()).toEqual(["sofa"]);
+    expect(state.image).toBeNull();
+    expect(hiResBodies(bodies)).toEqual([]);
+  });
+
+  it("isn't sent when the upload's own search failed, even with an earlier search on record", async () => {
+    const { respond, bodies } = mockClient(visualSearchSessionClient);
+    state.visualSearchId = "earlier";
+
+    const uploading = upload();
+    await respond(0, failure);
+    await uploading;
+    await flush();
+
+    expect(hiResBodies(bodies)).toEqual([]);
+    expect(state.searchStatus).toBe("error");
+    expect(state.hiResPending).toBe(false);
+  });
+
+  it("still goes out in Shop the Look after a search for a hotspot", async () => {
+    const { respond, bodies } = mockClient(visualSearchSessionClient);
+
+    const uploading = upload("shopTheLook");
+    await respond(0, page("v1", "a"));
+    await uploading;
+    makeVisualSearchRequest("shopTheLook", "v1", "token");
+    await flush();
+
+    expect(hiResBodies(bodies)).toHaveLength(1);
   });
 });
 

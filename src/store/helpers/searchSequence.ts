@@ -19,5 +19,5 @@ const createSequence = () => {
  */
 export const startSearch = createSequence();
 
-/** An upload's hi-res search can outlive the upload after it, which then owns hiResPending. */
+/** Uploads alone, for Shop the Look: a photo's hi-res search outlives a search for a hotspot on it. */
 export const startUpload = createSequence();
