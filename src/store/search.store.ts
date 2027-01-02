@@ -1,7 +1,8 @@
 import { createStore } from "@stencil/store";
 import * as TE from "fp-ts/TaskEither";
 import * as T from "fp-ts/Task";
-import { pipe } from "fp-ts/function";
+import * as E from "fp-ts/Either";
+import { identity, pipe } from "fp-ts/function";
 import {
   AutoSuggestRequest,
   QueryCompletion,
@@ -311,16 +312,15 @@ const updateVisualSearchState =
     if (!isHiResUpdate) emitSearchSuccess(store, state, "VPS");
   };
 
-const updateImageState = (store: SearchStoreName) => (file: File) =>
-  pipe(
-    TE.fromTask(imageFromFileTask(file)),
-    TE.map((image) => {
-      const state = useStore(store);
-      state.image = image;
-      return image;
-    }),
-    TE.map(() => file),
-  );
+const updateImageState =
+  (store: SearchStoreName, isStale: () => boolean) => (file: File) =>
+    pipe(
+      TE.fromTask(imageFromFileTask(file)),
+      TE.map((image) => {
+        if (!isStale()) useStore(store).image = image;
+        return file;
+      }),
+    );
 
 const handleSearchError =
   (store: SearchStoreName, isStale: () => boolean) =>
@@ -363,10 +363,10 @@ const processVisualSearch = (
   store: SearchStoreName,
   body: VisualSearchRequest,
   token: string,
+  isStale: () => boolean,
   apiPath?: string,
-  isHiResUpdate: boolean = false,
 ) => {
-  const isStale = startSearch(store);
+  const isHiResUpdate = "highResolutionImage" in body.query;
   const offset = body.offset ?? 0;
 
   return pipe(
@@ -380,34 +380,31 @@ const processVisualSearch = (
       updateVisualSearchState(store, isHiResUpdate, offset)(sessionResponse);
       return sessionResponse;
     }),
-    TE.mapLeft(handleRequestError(store, offset, isStale)),
+    // A failed hi-res update leaves the upload's results as they are
+    TE.mapLeft(
+      isHiResUpdate ? identity : handleRequestError(store, offset, isStale),
+    ),
   );
 };
 
 type UploadImageOptions = SearchRequestOptions & {
   imageType?: ImageType;
   searchId?: string;
-  isHiResUpdate?: boolean;
 };
 
 const uploadImageFile =
   (
     store: SearchStoreName,
     token: string,
-    {
-      apiPath,
-      campaignId,
-      imageType = "image",
-      searchId,
-      isHiResUpdate = false,
-    }: UploadImageOptions = {},
+    isStale: () => boolean,
+    { apiPath, campaignId, imageType = "image", searchId }: UploadImageOptions,
   ) =>
   (file: File) => {
     const state = useStore(store);
     return pipe(
       TE.fromEither(checkFileWithExtention(file)),
       TE.chainTaskK(resizeFileTo(imageType)),
-      TE.chain((resizedFile) => updateImageState(store)(resizedFile)),
+      TE.chain(updateImageState(store, isStale)),
       TE.chain((resizedFile) =>
         pipe(
           TE.tryCatch(
@@ -433,7 +430,7 @@ const uploadImageFile =
             }),
           ),
           TE.chain((body) =>
-            processVisualSearch(store, body, token, apiPath, isHiResUpdate),
+            processVisualSearch(store, body, token, isStale, apiPath),
           ),
         ),
       ),
@@ -464,17 +461,36 @@ export const makeVisualSearchByUrlRequest = async (
     ),
   };
 
-  return processVisualSearch(store, body, token, apiPath)();
+  return processVisualSearch(store, body, token, startSearch(store), apiPath)();
+};
+
+/** Refines the upload's results in the background. */
+const startHiResUpdate = (
+  store: SearchStoreName,
+  token: string,
+  options: UploadImageOptions,
+  file: File,
+  isStale: () => boolean,
+) => {
+  pipe(
+    uploadImageFile(store, token, isStale, {
+      ...options,
+      imageType: "highResolutionImage",
+    })(file),
+    TE.mapLeft((error) =>
+      console.error("Failed to upload hi-res image:", error),
+    ),
+  )().finally(() => {
+    if (!isStale()) useStore(store).hiResPending = false;
+  });
 };
 
 export const makeUploadFileRequest =
   (store: SearchStoreName, token: string, options: SearchRequestOptions = {}) =>
   async (file: File) => {
     const state = useStore(store);
-    const isStaleUpload = startUpload(store);
-    const settleHiRes = () => {
-      if (!isStaleUpload()) state.hiResPending = false;
-    };
+    const isStale = startSearch(store);
+    const isHiResStale = store === "shopTheLook" ? startUpload(store) : isStale;
 
     if (store !== "shopTheLook") {
       startLoading(state, 0, "image");
@@ -487,35 +503,35 @@ export const makeUploadFileRequest =
       });
     }
 
-    const session = await uploadImageFile(store, token, options)(file)();
-    // A newer upload took over: its search ID is not this photo's
-    if (isStaleUpload()) return session;
+    const session = await uploadImageFile(
+      store,
+      token,
+      isStale,
+      options,
+    )(file)();
+    const searchId = E.isRight(session) ? session.right.requestId : null;
 
     const shouldProcessHiRes =
-      !!state.visualSearchId?.length &&
+      !!searchId &&
+      !isHiResStale() &&
       (await pipe(
         TE.fromTask(imageFromFileTask(file)),
         TE.map((img) => shouldResize(img, "highResolutionImage")),
         TE.getOrElse(() => T.of(false)),
       )());
 
-    if (!shouldProcessHiRes) {
-      settleHiRes();
-      return session;
-    }
+    // A newer search took over: the results on screen are not this photo's
+    if (isHiResStale()) return session;
 
-    pipe(
-      uploadImageFile(store, token, {
-        ...options,
-        imageType: "highResolutionImage",
-        searchId: state.visualSearchId,
-        isHiResUpdate: true,
-      })(file),
-      TE.getOrElseW((error) => {
-        console.error("Failed to upload hi-res image:", error);
-        return T.of(session);
-      }),
-    )().finally(settleHiRes);
+    if (shouldProcessHiRes)
+      startHiResUpdate(
+        store,
+        token,
+        { ...options, searchId },
+        file,
+        isHiResStale,
+      );
+    else state.hiResPending = false;
 
     return session;
   };
@@ -618,7 +634,7 @@ export const makeVisualSearchRequest = async (
       include: fetchDetectedObjects && offset === 0,
     },
   };
-  return processVisualSearch(store, body, token, apiPath)();
+  return processVisualSearch(store, body, token, startSearch(store), apiPath)();
 };
 
 export const setTextSearchQuery = (
