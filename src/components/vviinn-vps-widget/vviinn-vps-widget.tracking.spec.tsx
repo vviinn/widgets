@@ -72,6 +72,9 @@ const allEvents = () =>
 const eventNames = () =>
   allEvents().map(({ typ, action }) => (action ? `${typ}:${action}` : typ));
 
+const searchEvents = () =>
+  allEvents().filter(({ action }) => action === "search");
+
 const forgetEvents = () => (trackEvent as jest.Mock).mockClear();
 
 let page: SpecPage;
@@ -310,5 +313,104 @@ describe("closing the widget", () => {
 
     expect(pageState.resultLoaded).toBe(false);
     expect(pageState.resultViewed).toBe(false);
+  });
+});
+
+describe("text search event", () => {
+  it("sends the first search from the start screen once, like one among the results", async () => {
+    await openWidget();
+
+    await submit("sofa");
+    await respond(0, "u1");
+    await submit("chair");
+
+    const [fromStartScreen, amongResults, ...others] = searchEvents();
+    expect(others).toEqual([]);
+    expect(fromStartScreen).toMatchObject({
+      typ: "widget_event",
+      widget: "TPS",
+      widgetId: "w1",
+    });
+    expect(fromStartScreen).toEqual(amongResults);
+  });
+
+  it("sends a query submitted again while it loads once", async () => {
+    await openWidget();
+
+    await submit("sofa");
+    await submit("sofa");
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends another query submitted while the first one loads", async () => {
+    await openWidget();
+
+    await submit("sofa");
+    await submit("chair");
+    await respond(0, "u1");
+    await respond(1, "u2");
+
+    expect(searchEvents()).toHaveLength(2);
+    expect(
+      allEvents().filter(({ typ }) => typ === "result_load_event"),
+    ).toEqual([expect.objectContaining({ usageId: "u2" })]);
+  });
+
+  it("sends each attempt when the first one fails", async () => {
+    await openWidget();
+    await submit("sofa");
+    requests[0](E.left({ kind: "network error" }));
+    await settle();
+    page.rootInstance.resetState();
+    await settle();
+
+    await submit("sofa");
+
+    expect(searchEvents()).toHaveLength(2);
+  });
+
+  it("sends a start screen search after going back from the results", async () => {
+    await openWidget();
+    await submit("sofa");
+    await respond(0, "u1");
+    page.rootInstance.resetState();
+    await settle();
+    forgetEvents();
+
+    await submit("sofa");
+
+    expect(searchEvents()).toHaveLength(1);
+  });
+
+  it("sends nothing for a query that redirects", async () => {
+    await openWidget();
+    (autoSuggestClient as jest.Mock).mockImplementation(
+      () => async () =>
+        E.right({
+          data: {
+            query: "sale",
+            completions: [
+              { suggestion: "sale", url: "https://shop.test/sale" },
+            ],
+          },
+        }),
+    );
+    page.root.shadowRoot
+      .querySelector("vviinn-text-search")
+      .addEventListener("vviinnRedirect", (event) => event.preventDefault());
+
+    await submit("sale");
+
+    expect(searchEvents()).toEqual([]);
+  });
+
+  it("leaves the search to the page's results when the widget has none of its own", async () => {
+    await openWidget(`show-results-in-modal="false"`);
+    useSearchStore(false).state.textSearchQuery = "sofa";
+
+    await submit("sofa");
+
+    expect(searchEvents()).toEqual([]);
   });
 });

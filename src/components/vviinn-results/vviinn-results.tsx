@@ -19,7 +19,6 @@ import {
   ResultLoadEvent,
   ResultViewEvent,
   Widget,
-  WidgetEvent,
 } from "vviinn-tracking-client-ts";
 import { version } from "../../../package.json";
 import {
@@ -50,6 +49,10 @@ import { campaignTypeNames } from "../../campaign/Campaign";
 import { TextSearchResponse } from "../../interfaces";
 import { isSearchSettled } from "../../store/helpers/isSearchSettled";
 import {
+  isLastTextSearch,
+  isTextSearchLoading,
+} from "../../store/helpers/lastTextSearch";
+import {
   ChangedFiltersEvent,
   DynamicFilterInternalData,
   FavoriteEvent,
@@ -59,6 +62,7 @@ import {
   ProductEventType,
   ResultEventType,
   TextSearchEvent,
+  TextSearchEventData,
   TriggerSourceEvent,
   TriggerSourceEventData,
   SortingChangedEventData,
@@ -68,9 +72,9 @@ import {
   createProductEventByType,
   createResultEventByType,
   createAddToBasketEvent,
-  createWidgetEvent,
   createAddToWishlistEvent,
 } from "../../tracking";
+import { trackTextSearch } from "../../tracking/searchTracking";
 import { getUiSessionId } from "../../tracking/session";
 import { initializeLocale } from "../../locale";
 import {
@@ -745,22 +749,28 @@ export class VviinnResults {
 
     setTextSearchQuery(this.storeName, detail.query);
 
-    if (detail.isInitialQuery) this.trackInitialTextSearch(detail.query);
-    // Submitting the query that is still loading repeats the same search
-    else if (!this.isTextSearchLoading(detail.query)) this.trackTextSearch();
+    // The widget reports its own searches
+    if (!this.showInWidget) this.trackStartedTextSearch(detail);
 
     this.getTextSearchResults();
   };
 
-  private trackTextSearch() {
-    const { campaignTypeId, ...rest } = this.getBasicEventData("TPS");
-    const textSearchStartedEvent: WidgetEvent = createWidgetEvent("TPS")({
-      action: "search",
-      session_id: this.uiSessionId,
-      ...rest,
-    });
+  private trackStartedTextSearch({
+    query,
+    isInitialQuery,
+  }: TextSearchEventData) {
+    if (isInitialQuery) this.trackInitialTextSearch(query);
+    // A page that writes a submitted search back to text-search-query starts it before the search bar's event arrives
+    else if (!isTextSearchLoading(this.state, query)) this.trackTextSearch();
+  }
 
-    trackEvent(textSearchStartedEvent, this.token, this.apiPath);
+  private trackTextSearch() {
+    trackTextSearch({
+      sessionId: this.uiSessionId,
+      token: this.token,
+      apiPath: this.apiPath,
+      basicEventData: this.getBasicEventData("TPS"),
+    });
   }
 
   /**
@@ -768,21 +778,8 @@ export class VviinnResults {
    * The last text search counts once, also when a single-page app shows it again on another route, while the results stay on the page.
    */
   private trackInitialTextSearch(query: string) {
-    if (this.isLastTextSearch(query)) return;
+    if (isLastTextSearch(this.state, query)) return;
     this.trackTextSearch();
-  }
-
-  /** An image or listing search in between leaves searchedTextQuery behind, yet replaces the text results. */
-  private isLastTextSearch(query: string) {
-    const { searchType, searchedTextQuery } = this.state;
-    return searchType === "text" && searchedTextQuery === query;
-  }
-
-  /** A page that writes a submitted search back to text-search-query starts it before the search bar's event arrives. */
-  private isTextSearchLoading(query: string) {
-    return (
-      this.state.searchStatus === "loading" && this.isLastTextSearch(query)
-    );
   }
 
   private filtersChangedHandler = async ({ detail }: ChangedFiltersEvent) => {
@@ -959,7 +956,7 @@ export class VviinnResults {
     if (this.showInWidget) return;
     // A page that writes a submitted search back to the prop repeats a search already sent.
     // Clearing the prop runs no search, so the same query set again repeats the last one too
-    const isNewSearch = newQuery && !this.isLastTextSearch(newQuery);
+    const isNewSearch = newQuery && !isLastTextSearch(this.state, newQuery);
     setTextSearchQuery(this.storeName, newQuery);
     isNewSearch && this.trackTextSearch();
     this.getTextSearchResults();
