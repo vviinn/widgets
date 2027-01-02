@@ -22,11 +22,15 @@ import {
   SearchStoreName,
   useSearchStore,
 } from "../../store/search.store";
+import { isTextSearchLoading } from "../../store/helpers/lastTextSearch";
 import { trackEvent } from "../../store/store";
 import { slotChangeListener, SlotSkeleton } from "../customized-slots";
 import { WidgetAction, WidgetEvent } from "vviinn-tracking-client-ts";
 import { createWidgetEvent } from "../../tracking";
-import { trackImageSearch } from "../../tracking/searchTracking";
+import {
+  trackImageSearch,
+  trackTextSearch,
+} from "../../tracking/searchTracking";
 import { getUiSessionId } from "../../tracking/session";
 import {
   BasicEventData,
@@ -532,7 +536,6 @@ export class VviinnVpsWidget {
     } else {
       this.mode === "upload" && setTimeout(() => this.resetState(), 500);
       document.body.style.overflow = this.overflow;
-      this.showInWidget && resetResultEvents(this.storeName);
     }
   }
 
@@ -563,6 +566,7 @@ export class VviinnVpsWidget {
     if (!this.showInWidget && !detail.isTriggeredByVpsWidget) {
       this.closeModalAndResetState();
     }
+    if (this.showInWidget) this.trackTextSearch(detail.query);
   }
 
   @Listen("vviinnResultLoad") resultLoadHandler() {
@@ -655,6 +659,18 @@ export class VviinnVpsWidget {
       token: this.token,
       apiPath: this.apiPath,
       basicEventData: this.getBasicEventData(),
+    });
+  }
+
+  /** The widget reports its own text searches: vviinn-results isn't mounted yet for one from the start screen. */
+  private trackTextSearch(query: string) {
+    if (isTextSearchLoading(this.state, query)) return;
+
+    trackTextSearch({
+      sessionId: this.uiSessionId,
+      token: this.token,
+      apiPath: this.apiPath,
+      basicEventData: this.getBasicEventData(true),
     });
   }
 
@@ -1031,6 +1047,7 @@ export class VviinnVpsWidget {
                       this.buttonElementId ?? this.widgetElementId
                     }
                     showInWidget={this.showInWidget}
+                    resultsVisible={this.active}
                     buttonElementId={this.buttonElementId}
                     imageResolutionWidth={this.imageResolutionWidth}
                     showMultipleImages={this.showMultipleImages}
